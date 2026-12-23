@@ -15,7 +15,7 @@ struct RootView: View {
     @State private var columnVisibility = NavigationSplitViewVisibility.all
     /// Color of the open album's cover.
     @State private var tint: Color?
-    @AppStorage("showUpNext") private var showQueue = false
+    @AppStorage(AppCommand.queueKey) private var showQueue = false
     /// User-resizable (via the grab strip on its leading edge).
     @AppStorage("queuePanelWidth") private var queueWidth = 296.0
     private static let queueWidthRange = 260.0...480.0
@@ -83,6 +83,7 @@ struct RootView: View {
         .overlay {
             if !isConnected { notConnectedOverlay }
         }
+        .overlay { if app.isQuickSearching { quickSearch } }
         // Playback failures (undecodable stream, dead server mid-track) were
         // recorded but never shown; surface them once, dismissably.
         .alert("Can't Play Track", isPresented: Binding(
@@ -202,6 +203,19 @@ struct RootView: View {
                     }
                 }
         }
+    }
+
+    private var quickSearch: some View {
+        ZStack(alignment: .top) {
+            Button { app.isQuickSearching = false } label: {
+                Color.black.opacity(0.25).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close Quick Search")
+            QuickSearchView(app: app) { app.isQuickSearching = false }
+                .padding(.horizontal, 24).padding(.top, 72).padding(.bottom, 24)
+        }
+        .ignoresSafeArea()
     }
 
     private var notConnectedOverlay: some View {

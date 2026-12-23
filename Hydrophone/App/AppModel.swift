@@ -28,6 +28,9 @@ final class AppModel {
         newPlaylistRequests += 1
     }
 
+    /// Quick search (⌘K) is open.
+    var isQuickSearching = false
+
     /// Bumped by Controls → Show Album in Library (⇧⌘L) and the player
     /// bar's cover; RootView resolves the current track's album and opens it.
     private(set) var showCurrentAlbumRequests = 0
@@ -42,7 +45,8 @@ final class AppModel {
     /// Fetch tracks and play them. One at a time, so an impatient second click
     /// can't stack another mix on the first; an empty mix changes nothing.
     /// `inOrder` switches shuffle off, for mixes whose order is the point.
-    private func playMix(inOrder: Bool = true, _ fetch: @escaping () async -> [Song]) {
+    private func playMix(inOrder: Bool = true, _ fetch: @escaping () async -> [Song],
+                         from start: @escaping ([Song]) -> Int = { _ in 0 }) {
         guard !isPreparingMix else { return }
         isPreparingMix = true
         Task {
@@ -50,7 +54,7 @@ final class AppModel {
             let tracks = await fetch()
             guard !tracks.isEmpty else { return }
             if inOrder { player.shuffle = false }
-            player.play(tracks: tracks)
+            player.play(tracks: tracks, startAt: start(tracks))
         }
     }
 
@@ -96,10 +100,12 @@ final class AppModel {
         return await library.songs(forAlbums: Array(albums)).shuffled()
     }
 
-    /// Play albums front to back, or all their songs mixed. Capped to bound
-    /// the number of requests.
+    /// Albums to play at once, to bound the number of requests.
+    private static let albumLimit = 30
+
+    /// Play albums front to back, or all their songs mixed.
     func play(albums: [Album], shuffled: Bool = false) {
-        let some = Array((shuffled ? albums.shuffled() : albums).prefix(30))
+        let some = Array((shuffled ? albums.shuffled() : albums).prefix(Self.albumLimit))
         playMix {
             let tracks = await self.library.songs(forAlbums: some)
             return shuffled ? tracks.shuffled() : tracks
@@ -111,6 +117,57 @@ final class AppModel {
     /// the grid's genre/decade filter.
     func shuffleAlbums() {
         playMix { await self.library.songs(forAlbums: await self.library.randomAlbums()) }
+    }
+
+    /// Do what was asked of an item in quick search. False if that item can't.
+    func perform(_ action: QuickSearch.Action, on item: QuickSearch.Item) -> Bool {
+        if case let .command(command) = item {
+            guard action == .play else { return false }
+            command.run(in: self)
+            return true
+        }
+        switch action {
+        case .open: open(item)
+        case .play:
+            playMix { [self] in await songs(of: item) } from: { list in
+                guard case let .song(song) = item else { return 0 }
+                return list.firstIndex { $0.id == song.id } ?? 0
+            }
+        case .playNext, .enqueue:
+            Task {
+                let songs = if case let .song(song) = item { [song] } else { await songs(of: item) }
+                if action == .playNext { player.playNext(songs) } else { player.enqueue(songs) }
+            }
+        }
+        return true
+    }
+
+    private func open(_ item: QuickSearch.Item) {
+        switch item {
+        case let .album(album): navigator.openAlbum(album)
+        case let .artist(artist): navigator.openArtist(artist)
+        case let .playlist(playlist): navigator.open(.playlist(id: playlist.id))
+        case let .song(song):
+            guard let id = song.albumId else { return }
+            Task { if let album = await library.album(id: id) { navigator.openAlbum(album) } }
+        case .command: break
+        }
+    }
+
+    /// A song brings its album along, to play on.
+    private func songs(of item: QuickSearch.Item) async -> [Song] {
+        switch item {
+        case let .album(album): return await library.songs(forAlbum: album.id)
+        case let .artist(artist):
+            let albums = (try? await library.albums(forArtist: artist.id)) ?? []
+            return await library.songs(forAlbums: Array(albums.prefix(Self.albumLimit)))
+        case let .playlist(playlist): return (try? await library.playlist(id: playlist.id))?.entry ?? []
+        case let .song(song):
+            guard let id = song.albumId else { return [song] }
+            let album = await library.songs(forAlbum: id)
+            return album.contains { $0.id == song.id } ? album : [song]
+        case .command: return []
+        }
     }
 
     // Services (not observed directly by views).
