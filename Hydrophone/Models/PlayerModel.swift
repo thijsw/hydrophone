@@ -8,7 +8,7 @@ import Observation
 /// Queue/transport bookkeeping is synchronous and engine-independent (so it's
 /// unit-testable without audio). When a `PlaybackService` is injected, intent is
 /// forwarded to it; gapless advances are driven by its `.trackChanged` /
-/// `.wantNext` events. See docs/01-architecture.md and docs/03-playback-engine.md.
+/// `.wantNext` events.
 @MainActor
 @Observable
 final class PlayerModel {

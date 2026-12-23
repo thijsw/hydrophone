@@ -5,7 +5,7 @@ import Foundation
 /// Response envelope + model decoding against representative JSON, including
 /// the failed-status path. The JSON fixtures predate the generic
 /// `ListBody`/`ObjectBody` payloads and are kept byte-identical — they are the
-/// behavior lock for that refactor. See docs/02-opensubsonic-api.md.
+/// behavior lock for that refactor.
 struct DecodingTests {
     private let decoder = SubsonicClient.makeDecoder()
 

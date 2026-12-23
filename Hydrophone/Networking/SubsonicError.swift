@@ -1,6 +1,6 @@
 import Foundation
 
-/// Typed errors surfaced by `SubsonicClient`. See docs/02-opensubsonic-api.md.
+/// Typed errors surfaced by `SubsonicClient`.
 enum SubsonicError: Error, Sendable, Equatable {
     case notConfigured
     case invalidURL

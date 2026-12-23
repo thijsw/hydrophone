@@ -3,7 +3,7 @@ import Foundation
 @testable import Hydrophone
 
 /// Verifies authenticated URL construction for streaming/cover-art, covering
-/// both auth methods. See docs/02-opensubsonic-api.md, docs/08-testing.md.
+/// both auth methods.
 struct RequestBuildingTests {
     private func client(method: ServerCredentials.AuthMethod) -> SubsonicClient {
         let creds = ServerCredentials(

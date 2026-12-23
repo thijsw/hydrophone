@@ -4,7 +4,7 @@ import SwiftUI
 /// Invokes `onReselect` when the user clicks the row of this `List` that is
 /// already selected. The selection binding is silent for same-row clicks,
 /// and SwiftUI tap gestures on rows swallow the backing table's primary
-/// clicks (the Up Next gotcha's sibling — see `04`), so this *observes*
+/// clicks (in Up Next they kill drag reordering), so this *observes*
 /// instead of intercepting: a local mouse-down monitor hit-tests the
 /// enclosing table and passes every event through untouched. Local monitors
 /// run before event dispatch, so at inspection time the table's selection

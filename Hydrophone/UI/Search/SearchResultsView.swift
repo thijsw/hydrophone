@@ -4,7 +4,7 @@ import SwiftUI
 /// detail screens as the library) above the shared striped track table used
 /// everywhere else — double-click-to-play, context menu, favorites and the
 /// now-playing indicator included. Debounced and cancellation-aware via
-/// `.task(id:)`. See docs/04-ui-ux.md.
+/// `.task(id:)`.
 struct SearchResultsView: View {
     let query: String
     @Environment(LibraryModel.self) private var library

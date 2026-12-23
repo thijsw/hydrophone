@@ -3,7 +3,7 @@ import Foundation
 @testable import Hydrophone
 
 /// Request URLs carry the login (Subsonic's design), so they must never be
-/// written to disk. See docs/02-opensubsonic-api.md.
+/// written to disk.
 struct CredentialLeakTests {
     @Test func serverSessionsHaveNoURLCache() {
         #expect(URLSession.uncached.configuration.urlCache == nil)

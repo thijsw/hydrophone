@@ -5,7 +5,7 @@ import QuickLook
 /// The Now Playing / Up Next panel, shown as an inspector on the trailing edge:
 /// a hero card for the current track (artwork, metadata, scrubber, transport)
 /// above the upcoming queue with drag-to-reorder, hover-to-remove and
-/// play-from-here. See docs/04-ui-ux.md.
+/// play-from-here.
 struct NowPlayingPanel: View {
     @Environment(PlayerModel.self) private var player
     /// Queue-first mode: the hero card collapses to a compact strip so Up

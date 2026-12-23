@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Slim accent scrubber with elapsed/total captions beneath, shared by the Now
 /// Playing panel and the menu-bar panel. The scrub position is held locally
-/// while dragging; the player seeks once on release (see docs/03).
+/// while dragging; the player seeks once on release.
 struct ScrubberBar: View {
     @Environment(PlayerModel.self) private var player
     @State private var scrubValue: Double?

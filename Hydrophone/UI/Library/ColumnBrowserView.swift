@@ -2,7 +2,7 @@ import SwiftUI
 
 /// iTunes-style column browser: Genre → Artist → Album panes above a filtered
 /// track table. Selecting in a pane narrows the panes to its right and the
-/// tracks below. See docs/04-ui-ux.md.
+/// tracks below.
 struct ColumnBrowserView: View {
     @Environment(LibraryModel.self) private var library
 

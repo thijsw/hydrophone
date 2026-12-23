@@ -5,7 +5,7 @@ import AppKit
 /// Bridges `PlayerModel` to the system Now Playing center and remote command
 /// center: publishes metadata/artwork/elapsed time, and routes media keys /
 /// Control Center transport back into the app. The single writer to
-/// `MPNowPlayingInfoCenter`. See docs/06-system-integration.md.
+/// `MPNowPlayingInfoCenter`.
 @MainActor
 final class NowPlayingCenter {
     // Intent callbacks, set by PlayerModel.

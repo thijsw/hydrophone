@@ -3,7 +3,6 @@ import Foundation
 @testable import Hydrophone
 
 /// Queue / transport logic in PlayerModel (engine-independent for now).
-/// See docs/03-playback-engine.md, docs/08-testing.md.
 @MainActor
 struct PlayerQueueTests {
     private func songs(_ ids: [String]) -> [Song] {

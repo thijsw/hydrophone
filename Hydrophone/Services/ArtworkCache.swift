@@ -16,8 +16,7 @@ import ImageIO
 ///
 /// Everything is **scoped to the current server** (a hash of its base URL): a
 /// different Navidrome server can reuse the same coverArt id for a different
-/// album, so without scoping the disk cache would serve the wrong image. See
-/// docs/05.
+/// album, so without scoping the disk cache would serve the wrong image.
 @MainActor
 final class ArtworkCache {
     static let shared = ArtworkCache()

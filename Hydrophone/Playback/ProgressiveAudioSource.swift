@@ -9,9 +9,9 @@ private final class InputFlag: @unchecked Sendable {
     var raised = false
 }
 
-/// Option A streaming decoder: parses incoming compressed bytes with Audio File
+/// Progressive streaming decoder: parses incoming compressed bytes with Audio File
 /// Stream Services and converts packets to PCM, emitting `AVAudioPCMBuffer`s as
-/// they're produced. See docs/03-playback-engine.md.
+/// they're produced.
 ///
 /// Used only from within the `PlaybackService` actor: `parse(_:)`/`finish()` are
 /// called on the actor, and the AudioFileStream C callbacks fire synchronously
@@ -63,7 +63,7 @@ final class ProgressiveAudioSource: AudioStreamSource {
     /// `parse(_:)`, so the read-ahead throttle can count decoded audio that
     /// the consumer hasn't scheduled yet — measuring scheduled frames alone
     /// let decode race a whole track ahead whenever scheduling lagged the
-    /// parser (see PROGRESS 2026-07-28).
+    /// parser.
     private(set) var yieldedFrames: AVAudioFramePosition = 0
     /// Consolidate the many small per-batch decoder outputs into ~1-second
     /// buffers before yielding. Scheduling thousands of tiny buffers in a burst
@@ -113,8 +113,8 @@ final class ProgressiveAudioSource: AudioStreamSource {
         // Conversion happens HERE, after ParseBytes returned — constructing
         // AVFoundation buffers inside the packets callback silently corrupts
         // the FLAC parser (every subsequent ParseBytes returns 'wht?' after a
-        // handful of frames; MP3 happens to tolerate it). Repro + fix proof
-        // in PROGRESS 2026-07-16. The callback only copies raw bytes.
+        // handful of frames; MP3 happens to tolerate it). The
+        // callback only copies raw bytes.
         drainPendingPackets()
     }
 

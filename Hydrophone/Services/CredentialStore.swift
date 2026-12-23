@@ -3,7 +3,6 @@ import Security
 import os
 
 /// The persisted server connection + authentication material.
-/// See docs/02-opensubsonic-api.md and docs/07-distribution.md.
 struct ServerCredentials: Sendable, Equatable {
     var baseURL: URL
     var username: String
@@ -26,7 +25,7 @@ struct ServerCredentials: Sendable, Equatable {
 }
 
 /// Abstraction over credential persistence so the client and tests can be
-/// decoupled from the Keychain. See docs/08-testing.md.
+/// decoupled from the Keychain.
 protocol CredentialStore: Sendable {
     func load() -> ServerCredentials?
     func save(_ credentials: ServerCredentials) throws

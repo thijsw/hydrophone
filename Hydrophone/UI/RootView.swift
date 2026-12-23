@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The main window shell: a NavigationSplitView with the iTunes-style sidebar,
 /// a content detail area, and a persistent now-playing bar pinned to the
-/// bottom. See docs/04-ui-ux.md.
+/// bottom.
 struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(ConnectionModel.self) private var connection

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Native Settings (Preferences) window: server connection, authentication,
-/// and transcoding. See docs/02-opensubsonic-api.md and docs/04-ui-ux.md.
+/// and transcoding.
 struct SettingsView: View {
     var body: some View {
         TabView {

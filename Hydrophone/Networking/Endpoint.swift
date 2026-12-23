@@ -36,7 +36,7 @@ private func queries(_ name: String, _ values: [Int]) -> [URLQueryItem] {
 
 /// Describes a single Subsonic REST call: the method name and its
 /// endpoint-specific query items (auth + common params are added by the
-/// client). See docs/02-opensubsonic-api.md.
+/// client).
 struct Endpoint: Sendable {
     let method: String
     let queryItems: [URLQueryItem]
@@ -86,7 +86,7 @@ struct Endpoint: Sendable {
     static let artists = Endpoint("getArtists")
 
     /// Subsonic has no "all songs" endpoint; the Songs view uses a random
-    /// sample for now (see docs/05-data-and-caching.md, known limitation).
+    /// sample.
     static func randomSongs(size: Int) -> Endpoint {
         Endpoint("getRandomSongs") { query("size", size) }
     }

@@ -4,7 +4,7 @@ import Observation
 
 /// Top-level composition root. Owns the long-lived services and the observable
 /// view models, and wires them together. Injected into the environment by
-/// `HydrophoneApp`. See docs/01-architecture.md.
+/// `HydrophoneApp`.
 @MainActor
 @Observable
 final class AppModel {
@@ -180,7 +180,7 @@ final class AppModel {
     /// `HYDROPHONE_SCREENSHOT_SERVER/_USER/_PASS` are set in the environment,
     /// credentials live in an ephemeral in-memory store instead of the
     /// Keychain, so a run against a throwaway server can never disturb the
-    /// real primary-server item. See docs/08-testing.md.
+    /// real primary-server item.
     private static func makeCredentialStore() -> CredentialStore {
         #if DEBUG
         let env = ProcessInfo.processInfo.environment

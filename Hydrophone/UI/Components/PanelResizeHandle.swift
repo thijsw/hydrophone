@@ -3,7 +3,7 @@ import SwiftUI
 /// A thin invisible grab strip along the Now Playing panel's leading edge:
 /// drag to resize the panel, with the standard left-right resize cursor on
 /// hover. Replaces the drag-to-resize that was lost when the panel moved off
-/// `.inspector` (see docs/04) — this lives entirely inside the detail column,
+/// `.inspector` — this lives entirely inside the detail column,
 /// so resizing never touches the split view or the toolbar.
 struct PanelResizeHandle: View {
     @Binding var width: Double

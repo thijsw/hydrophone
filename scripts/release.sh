@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hydrophone release pipeline. See docs/07-distribution.md.
+# Hydrophone release pipeline.
 #
 #   scripts/release.sh [developer-id|app-store]     (default: developer-id)
 #

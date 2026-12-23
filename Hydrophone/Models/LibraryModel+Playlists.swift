@@ -22,7 +22,7 @@ extension LibraryModel {
         try? await client.object(.playlist(id: id), as: Playlist.self)
     }
 
-    // MARK: - Playlist editing (M5)
+    // MARK: - Playlist editing
 
     /// Create a playlist, optionally seeded with songs. Returns the created
     /// playlist (when the server echoes it) so callers can select it.

@@ -60,7 +60,7 @@ enum TrackTableRow: Equatable {
 /// app — giving the Music behaviours SwiftUI can't combine: edge-to-edge
 /// alternating stripes, **double-click-to-play**, reliable multi-selection,
 /// click-to-sort headers, drag-to-playlist, a now-playing **speaker** column,
-/// and a favorite column. See docs/04-ui-ux.md.
+/// and a favorite column.
 struct MusicTrackTable: NSViewRepresentable {
     var tracks: [Song]
     var sortable: Bool = true

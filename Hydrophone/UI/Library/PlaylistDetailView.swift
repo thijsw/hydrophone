@@ -3,7 +3,7 @@ import SwiftUI
 /// A server playlist's tracks, rendered with the shared `TrackTableView` (the
 /// AppKit-backed Music-style table) in playlist mode: double-click-to-play, a
 /// now-playing speaker indicator, reliable selection, and reorder/remove in the
-/// row context menu. Header has play/shuffle + rename. See docs/04-ui-ux.md.
+/// row context menu. Header has play/shuffle + rename.
 struct PlaylistDetailView: View {
     let playlistID: String
     @Environment(LibraryModel.self) private var library

@@ -10,7 +10,7 @@ import AudioToolbox
 /// measure sample-to-sample discontinuities. A clean decode keeps steps tiny; a
 /// dropout/glitch — especially at a per-batch buffer boundary — shows up as a
 /// large jump. This isolates "is the decode pipeline itself glitchy?" from
-/// runtime buffering/underrun. Self-contained (no network). See docs/03.
+/// runtime buffering/underrun. Self-contained (no network).
 struct DecodeContinuityTests {
     private let sampleRate = 44_100.0
     private let freq: Float = 440

@@ -4,7 +4,6 @@ import AudioToolbox
 @testable import Hydrophone
 
 /// Transcoding-preference resolution and seek (timeOffset) URL plumbing.
-/// See docs/03-playback-engine.md, docs/08-testing.md.
 struct PlaybackConfigTests {
     private func defaults() -> UserDefaults {
         let store = UserDefaults(suiteName: "PlaybackConfigTests-\(UUID().uuidString)")!

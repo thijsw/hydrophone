@@ -7,7 +7,7 @@ import AppKit
 /// stripes, double-click-to-play, Return-to-play, a now-playing speaker column,
 /// click-to-sort headers, drag-to-playlist, and a favorite column. Supplying
 /// `onMovePlaylist`/`onRemoveFromPlaylist` switches it to playlist mode (no
-/// sorting; the context menu offers reorder + remove). See docs/04-ui-ux.md.
+/// sorting; the context menu offers reorder + remove).
 struct TrackTableView: View {
     let tracks: [Song]
     /// Content columns to show, in order — specified explicitly per call site.
