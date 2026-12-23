@@ -124,7 +124,7 @@ struct RootView: View {
         case .home: await library.loadHomeIfNeeded()
         case .albums: await library.loadAlbumsIfNeeded()
         case .artists: await library.loadArtistsIfNeeded()
-        case .songs: await library.loadSongsIfNeeded()
+        case .songs: library.loadSongsIfNeeded()
         case .favorites: await library.loadStarredIfNeeded()
         case .playlist: break
         }

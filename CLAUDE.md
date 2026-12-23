@@ -80,7 +80,8 @@ swiftlint   # config in .swiftlint.yml; must pass clean
 
 ## Server quirks
 
-- There is no "all songs" endpoint; the Songs view is a random sample.
+- There is no "all songs" endpoint: Songs pages through `search3` with an empty
+  query, and falls back to a random sample where a server doesn't answer that.
 - Every song has its own `coverArt` id for the same album image, so artwork is
   cached per album (`artworkKey`) and per server.
 - Reordering a playlist = `createPlaylist` with its `playlistId`.

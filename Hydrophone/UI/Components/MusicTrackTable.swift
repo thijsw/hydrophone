@@ -56,6 +56,22 @@ enum TrackTableRow: Equatable {
     }
 }
 
+/// What decides the rows and their order. Comparing is quick while the
+/// caller passes the same array.
+private struct TrackTableContents: Equatable {
+    let tracks: [Song]
+    let discHeaders: [Int: String]?
+    let sortColumn: TrackColumn?
+    let ascending: Bool
+}
+
+/// What only changes how rows look.
+private struct TrackTableMarks: Equatable {
+    let nowPlayingID: String?
+    let isPlaying: Bool
+    let starSignature: Int
+}
+
 /// AppKit `NSTableView`-backed track list — the single track view used across the
 /// app — giving the behaviors SwiftUI can't combine: **double-click-to-play**,
 /// reliable multi-selection, click-to-sort headers, drag-to-playlist, a
@@ -66,6 +82,8 @@ struct MusicTrackTable: NSViewRepresentable {
     /// When set, the sort key/direction persist to UserDefaults under this
     /// name and are restored on creation (one slot per view kind).
     var sortAutosaveKey: String?
+    /// Sort to start with while none is persisted.
+    var initialSort: TrackColumn?
     /// When set, the scroll offset persists under this name and is restored
     /// once the first rows arrive. Only for views whose content is stable
     /// across launches (Songs/Favorites/browser) — content-specific views
@@ -77,12 +95,6 @@ struct MusicTrackTable: NSViewRepresentable {
     /// content (album page). Headers appear only in disc order — the natural
     /// order or an ascending # sort — since other sorts interleave discs.
     var discHeaders: [Int: String]?
-    /// Order-stable rendering of `discHeaders` for the reload signature.
-    var discHeadersSignature: String? {
-        discHeaders.map { headers in
-            headers.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "|")
-        }
-    }
     var nowPlayingID: String?
     var isPlaying = false
     /// Show every row at once and leave scrolling to the page around the table.
@@ -91,6 +103,8 @@ struct MusicTrackTable: NSViewRepresentable {
     /// after body evaluation, invisible to @Observable — this re-renders.
     var starSignature: Int = 0
     @Binding var selection: Set<Int>          // indices into the *displayed* order
+    /// The selected songs, whenever they change.
+    var onSelectionChange: ([Song]) -> Void = { _ in }
     var isFavorite: (Song) -> Bool
     var onPlay: ([Song], Int) -> Void          // displayed order + start index
     var onPlayNext: (Song) -> Void             // ⌥-double-click: queue as next
@@ -107,13 +121,11 @@ struct MusicTrackTable: NSViewRepresentable {
         var parent: MusicTrackTable
         weak var table: NSTableView?
         var updatingSelection = false
-        /// Set while makeNSView applies the persisted sort, so the delegate
-        /// callback doesn't clear the selection binding mid view-update.
-        var restoringSort = false
         private(set) var displayed: [Song] = []
-        private var sortKey: String?
+        private var sortColumn: TrackColumn?
         private var ascending = true
-        private var signature: [String] = []
+        private var contents: TrackTableContents?
+        private var marks: TrackTableMarks?
         // Scroll persistence (see TrackTablePersistence.swift). The
         // selector-based observer is auto-unregistered on dealloc.
         var scrollRestored = false
@@ -123,32 +135,43 @@ struct MusicTrackTable: NSViewRepresentable {
 
         init(_ parent: MusicTrackTable) { self.parent = parent }
 
-        /// Recompute the displayed (optionally sorted) order and reload.
-        func rebuild() {
-            displayed = sortedTracks()
-            rows = TrackTableRow.build(tracks: displayed, headers: activeDiscHeaders)
+        func reloadIfNeeded() {
+            let newContents = TrackTableContents(tracks: parent.tracks, discHeaders: parent.discHeaders,
+                                                 sortColumn: sortColumn, ascending: ascending)
+            let newMarks = TrackTableMarks(nowPlayingID: parent.nowPlayingID, isPlaying: parent.isPlaying,
+                                           starSignature: parent.starSignature)
+            let contentsChanged = newContents != contents
+            guard contentsChanged || newMarks != marks else { return }
+            (contents, marks) = (newContents, newMarks)
+            if contentsChanged { rebuild() }
             table?.reloadData()
         }
 
-        func reloadIfNeeded() {
-            var sig = parent.tracks.map(\.id)
-            sig.append("sort:\(sortKey ?? "")\(ascending)")
-            sig.append("np:\(parent.nowPlayingID ?? "")\(parent.isPlaying)")
-            sig.append("discs:" + (parent.discHeadersSignature ?? "off"))
-            sig.append("stars:\(parent.starSignature)")
-            sig.append(contentsOf: parent.tracks.map { parent.isFavorite($0) ? "1" : "0" })
-            guard sig != signature else { return }
-            signature = sig
-            rebuild()
+        /// Recompute the displayed order, keeping the same songs selected.
+        private func rebuild() {
+            let selected = Set(parent.selection.compactMap { displayed.indices.contains($0) ? displayed[$0].id : nil })
+            displayed = sortColumn?.sorted(parent.tracks, ascending: ascending) ?? parent.tracks
+            rows = TrackTableRow.build(tracks: displayed, headers: activeDiscHeaders)
+            guard !selected.isEmpty else { return }
+            let selection = Set(displayed.indices.filter { selected.contains(displayed[$0].id) })
+            // Not during the view update this runs in.
+            DispatchQueue.main.async { self.select(selection) }
+        }
+
+        private func select(_ indices: Set<Int>) {
+            parent.selection = indices
+            parent.onSelectionChange(indices.sorted().compactMap {
+                displayed.indices.contains($0) ? displayed[$0] : nil
+            })
         }
 
         /// Headers require disc order: no user sort, or the disc-aware # sort
         /// ascending. Any other sort interleaves discs — headers withdraw.
         private var activeDiscHeaders: [Int: String]? {
             guard let headers = parent.discHeaders else { return nil }
-            switch sortKey {
+            switch sortColumn {
             case nil: return headers
-            case "number": return ascending ? headers : nil
+            case .number: return ascending ? headers : nil
             default: return nil
             }
         }
@@ -160,35 +183,12 @@ struct MusicTrackTable: NSViewRepresentable {
         }
 
         func tableRows(forTrackIndices indices: Set<Int>) -> IndexSet {
-            IndexSet(indices.compactMap { rows.firstIndex(of: .track($0)) })
+            if rows.count == displayed.count { return IndexSet(indices) } // no headers in between
+            return IndexSet(indices.compactMap { rows.firstIndex(of: .track($0)) })
         }
 
         func menuForSelection(_ selectedRows: IndexSet) -> NSMenu? {
             parent.makeMenu(displayed, IndexSet(selectedRows.compactMap { trackIndex(atRow: $0) }))
-        }
-
-        private func sortedTracks() -> [Song] {
-            guard let key = sortKey else { return parent.tracks }
-            let asc = ascending
-            func text(_ lhs: String?, _ rhs: String?) -> Bool {
-                (lhs ?? "").localizedCaseInsensitiveCompare(rhs ?? "") == .orderedAscending
-            }
-            return parent.tracks.sorted { lhs, rhs in
-                let result: Bool
-                switch key {
-                case "number":  // disc-aware track order
-                    result = (lhs.discNumber ?? 1, lhs.track ?? 0)
-                        < (rhs.discNumber ?? 1, rhs.track ?? 0)
-                case "artist": result = text(lhs.artist, rhs.artist)
-                case "album": result = text(lhs.album, rhs.album)
-                case "genre": result = text(lhs.displayGenre, rhs.displayGenre)
-                case "quality": result = lhs.qualityRank < rhs.qualityRank
-                case "plays": result = (lhs.playCount ?? 0) < (rhs.playCount ?? 0)
-                case "time": result = (lhs.duration ?? 0) < (rhs.duration ?? 0)
-                default: result = text(lhs.title, rhs.title)
-                }
-                return asc ? result : !result
-            }
         }
 
         func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
@@ -206,18 +206,11 @@ struct MusicTrackTable: NSViewRepresentable {
         }
 
         func tableView(_ tableView: NSTableView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {
-            if let descriptor = tableView.sortDescriptors.first {
-                sortKey = descriptor.key
-                ascending = descriptor.ascending
-            } else {
-                sortKey = nil
-            }
-            persistSort(key: sortKey, ascending: ascending)
-            signature = [] // force rebuild
+            let descriptor = tableView.sortDescriptors.first
+            sortColumn = descriptor?.key.flatMap(TrackColumn.init(rawValue:))
+            ascending = descriptor?.ascending ?? true
+            persistSort(key: descriptor?.key, ascending: ascending)
             reloadIfNeeded()
-            guard !restoringSort else { return }
-            parent.selection = []
-            tableView.deselectAll(nil)
         }
 
         func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? {
@@ -309,7 +302,7 @@ struct MusicTrackTable: NSViewRepresentable {
             case .title:
                 label.font = .geist(13)
                 label.textColor = song.id == parent.nowPlayingID ? Palette.pulse : Palette.ink
-            case .number, .plays, .time:
+            case .number, .year, .plays, .time:
                 label.font = .geistMono(12)
                 label.textColor = Palette.ink3
             default:
@@ -329,7 +322,7 @@ struct MusicTrackTable: NSViewRepresentable {
 
         func tableViewSelectionDidChange(_ notification: Notification) {
             guard !updatingSelection, let table else { return }
-            parent.selection = Set(table.selectedRowIndexes.compactMap { trackIndex(atRow: $0) })
+            select(Set(table.selectedRowIndexes.compactMap { trackIndex(atRow: $0) }))
         }
 
         @objc func doubleClicked() {
@@ -380,12 +373,12 @@ extension MusicTrackTable {
         addColumns(to: table)
 
         // Restore a persisted sort — only for a column that still exists.
-        if sortable, let descriptor = context.coordinator.persistedSortDescriptor(),
-           table.tableColumns.contains(where: { $0.identifier.rawValue == descriptor.key }) {
-            context.coordinator.restoringSort = true
-            table.sortDescriptors = [descriptor]
-            context.coordinator.restoringSort = false
+        context.coordinator.table = table
+        let persisted = context.coordinator.persistedSortDescriptor().flatMap { descriptor in
+            table.tableColumns.contains { $0.identifier.rawValue == descriptor.key } ? descriptor : nil
         }
+        let initial = initialSort.map { NSSortDescriptor(key: $0.rawValue, ascending: true) }
+        if sortable, let descriptor = persisted ?? initial { table.sortDescriptors = [descriptor] }
 
         let scroll = TrackScrollView()
         scroll.passesScrolling = fitsContent
@@ -397,11 +390,8 @@ extension MusicTrackTable {
         }
         scroll.drawsBackground = false
         scroll.borderType = .noBorder
-        context.coordinator.table = table
-        context.coordinator.rebuild()
-        if scrollAutosaveKey != nil {
-            context.coordinator.observeScroll(of: scroll)
-        }
+        context.coordinator.reloadIfNeeded()
+        context.coordinator.observeScroll(of: scroll)
         return scroll
     }
 
@@ -413,6 +403,8 @@ extension MusicTrackTable {
             col.width = width
             col.minWidth = min
             col.maxWidth = max
+            // Names share the width; numbers and labels keep theirs.
+            col.resizingMask = max < 1000 ? .userResizingMask : [.autoresizingMask, .userResizingMask]
             // Match the header's alignment to the cell content (e.g.
             // right-aligned Time, centered #).
             col.headerCell.alignment = alignment

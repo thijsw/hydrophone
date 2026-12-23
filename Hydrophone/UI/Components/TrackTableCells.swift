@@ -41,8 +41,14 @@ final class TrackRowView: NSTableRowView {
 final class TrackHeaderView: NSTableHeaderView {
     override func draw(_ dirtyRect: NSRect) {
         guard let tableView else { return }
+        // Rows scroll by underneath, except in a table that leaves scrolling to
+        // its page: there the page's tint shows through.
+        if (tableView.enclosingScrollView as? TrackScrollView)?.passesScrolling != true {
+            Palette.page.setFill()
+            bounds.fill()
+        }
         let sort = tableView.sortDescriptors.first
-        for (index, column) in tableView.tableColumns.enumerated() where !column.title.isEmpty {
+        for (index, column) in tableView.tableColumns.enumerated() where !column.title.isEmpty && !column.isHidden {
             var title = column.title.uppercased()
             if let sort, sort.key == column.identifier.rawValue { title += sort.ascending ? " ↑" : " ↓" }
             let style = NSMutableParagraphStyle()
@@ -71,13 +77,29 @@ final class TrackScrollView: NSScrollView {
         if passesScrolling { nextResponder?.scrollWheel(with: event) } else { super.scrollWheel(with: event) }
     }
 
-    /// Columns start at their preferred widths, which can be more than there
-    /// is; column autoresizing only follows later changes.
+    private var fittedWidth: CGFloat = 0
+
     override func layout() {
         super.layout()
-        if let table = documentView as? NSTableView, table.frame.width > contentSize.width + 1 {
-            table.sizeToFit()
+        guard let table = documentView as? NSTableView, contentSize.width != fittedWidth else { return }
+        fittedWidth = contentSize.width
+        fitColumns(of: table)
+    }
+
+    /// Hide the least important columns until the rest fits, then share out
+    /// the width. (Column autoresizing alone lets them run off the edge.)
+    private func fitColumns(of table: NSTableView) {
+        // Only the names can shrink; the other columns keep their width.
+        func space(_ column: NSTableColumn) -> CGFloat {
+            column.resizingMask.contains(.autoresizingMask) ? column.minWidth : column.width
         }
+        var needed = table.tableColumns.reduce(0) { $0 + space($1) }
+        for expendable in TrackColumn.expendable {
+            guard let column = table.tableColumn(withIdentifier: .init(expendable.id)) else { continue }
+            column.isHidden = needed > contentSize.width
+            if column.isHidden { needed -= space(column) }
+        }
+        table.sizeToFit()
     }
 }
 

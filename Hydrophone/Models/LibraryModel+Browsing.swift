@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - Contents of an album, artist or genre
+// MARK: - Contents of an album or artist
 
 extension LibraryModel {
     func songs(forAlbum id: String) async -> [Song] {
@@ -16,19 +16,6 @@ extension LibraryModel {
     func albums(forArtist id: String) async -> [Album] {
         (try? await client.object(.artist(id: id), as: Artist.self))?.album ?? []
     }
-
-    func songs(forGenre genre: String) async -> [Song] {
-        // The server caps a page at 500. Bounded so an all-"Rock" library
-        // doesn't turn one click into hundreds of requests.
-        var songs: [Song] = []
-        while songs.count < 5_000, !Task.isCancelled {
-            let page: [Song] = await fetchList(.songsByGenre(genre, count: 500, offset: songs.count))
-            songs += page
-            if page.count < 500 { break }
-        }
-        return songs
-    }
-
 }
 
 // MARK: - Discovery (artist info, radio mixes, album shuffle)

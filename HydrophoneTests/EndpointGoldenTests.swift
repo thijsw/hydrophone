@@ -35,12 +35,6 @@ struct EndpointGoldenTests {
         #expect(Endpoint.randomSongs(size: 500).queryItems == [q("size", "500")])
     }
 
-    @Test func songsByGenre() {
-        #expect(Endpoint.songsByGenre("Rock", count: 200, offset: 400).queryItems == [
-            q("genre", "Rock"), q("count", "200"), q("offset", "400")
-        ])
-    }
-
     @Test func idLookups() {
         #expect(Endpoint.artist(id: "ar-1").queryItems == [q("id", "ar-1")])
         #expect(Endpoint.album(id: "al-1").queryItems == [q("id", "al-1")])

@@ -111,15 +111,32 @@ final class PlayerModel {
 
     // MARK: - Start / enqueue
 
+    /// The queue is saved to the server on every track change, so playing from
+    /// a whole library takes only the songs around the chosen one.
+    static let startLimit = 1000
+
     /// Replace the queue and start playing at the given index.
-    func play(tracks: [Song], startAt index: Int = 0) {
-        guard !tracks.isEmpty, tracks.indices.contains(index) else { return }
+    func play(tracks list: [Song], startAt start: Int = 0) {
+        guard list.indices.contains(start) else { return }
+        let (tracks, index) = startingQueue(from: list, at: start)
         queue = tracks
         unshuffledOrder = tracks
         setCurrent(index)
         if shuffle { rebuildUpcoming() }
         state = .playing
         startCurrent()
+    }
+
+    private func startingQueue(from list: [Song], at index: Int) -> ([Song], Int) {
+        guard list.count > Self.startLimit else { return (list, index) }
+        if shuffle {
+            var others = list
+            let chosen = others.remove(at: index)
+            return ([chosen] + others.shuffled().prefix(Self.startLimit - 1), 0)
+        }
+        // Mostly what follows, with some to go back to.
+        let first = min(max(0, index - Self.startLimit / 10), list.count - Self.startLimit)
+        return (Array(list[first..<(first + Self.startLimit)]), index - first)
     }
 
     func playNext(_ tracks: [Song]) {

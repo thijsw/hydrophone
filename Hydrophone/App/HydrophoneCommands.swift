@@ -5,7 +5,6 @@ import SwiftUI
 struct HydrophoneCommands: Commands {
     let app: AppModel
     @AppStorage("showUpNext") private var showUpNext = false
-    @AppStorage("showColumnBrowser") private var showColumnBrowser = true
 
     var body: some Commands {
         // ⌘N creates a playlist, like Music/iTunes (replaces New Window).
@@ -35,8 +34,6 @@ struct HydrophoneCommands: Commands {
             Toggle("Show Queue", isOn: $showUpNext)
                 .keyboardShortcut("u", modifiers: .command)
                 .disabled(!app.player.hasNowPlayingContent)
-            Toggle("Show Column Browser", isOn: $showColumnBrowser)
-                .keyboardShortcut("b", modifiers: [.command, .option])
             Divider()
         }
 

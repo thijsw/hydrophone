@@ -14,6 +14,8 @@ struct TrackTableView: View {
     /// When set, the table's sort key/direction persist across launches under
     /// this name (one slot per view kind, e.g. "songs", "favorites").
     var sortAutosaveKey: String?
+    /// Sort to start with while none is persisted.
+    var initialSort: TrackColumn?
     /// When set, the scroll offset persists too — only for views whose content
     /// is stable across launches (see `MusicTrackTable.scrollAutosaveKey`).
     var scrollAutosaveKey: String?
@@ -23,6 +25,7 @@ struct TrackTableView: View {
     /// content (the album page passes this).
     var discHeaders: [Int: String]?
 
+    var onSelectionChange: ([Song]) -> Void = { _ in }
     /// Show every row at once, for a table inside a scrolling page.
     var fitsContent = false
 
@@ -45,6 +48,7 @@ struct TrackTableView: View {
             tracks: tracks,
             sortable: !isPlaylist,
             sortAutosaveKey: isPlaylist ? nil : sortAutosaveKey,
+            initialSort: initialSort,
             scrollAutosaveKey: isPlaylist ? nil : scrollAutosaveKey,
             columns: columns,
             discHeaders: discHeaders,
@@ -53,6 +57,7 @@ struct TrackTableView: View {
             fitsContent: fitsContent,
             starSignature: library.starSignature,
             selection: $selection,
+            onSelectionChange: onSelectionChange,
             isFavorite: { library.isStarred($0) },
             onPlay: { displayed, index in player.play(tracks: displayed, startAt: index) },
             onPlayNext: { song in player.playNext([song]) },

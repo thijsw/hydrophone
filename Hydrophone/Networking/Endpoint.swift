@@ -101,14 +101,6 @@ struct Endpoint: Sendable {
 
     static let genres = Endpoint("getGenres")
 
-    static func songsByGenre(_ genre: String, count: Int, offset: Int) -> Endpoint {
-        Endpoint("getSongsByGenre") {
-            query("genre", genre)
-            query("count", count)
-            query("offset", offset)
-        }
-    }
-
     // MARK: Discovery
     /// Artist biography and similar artists (served from the server's
     /// metadata agent, e.g. Navidrome's Last.fm bridge). Only artists present

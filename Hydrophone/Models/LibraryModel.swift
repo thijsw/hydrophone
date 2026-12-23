@@ -38,8 +38,15 @@ final class LibraryModel {
 
     private(set) var genres: [Genre] = []
 
-    private(set) var songs: [Song] = []
-    private(set) var songsState: Load<Void> = .idle
+    // Loaded by LibraryModel+Songs.
+    var songs: [Song] = []
+    var songsState: Load<Void> = .idle
+    /// How many songs have come in while loading.
+    var songsReceived = 0
+    /// The server can't list everything: `songs` is a random selection.
+    var songsAreSample = false
+    /// Lasts while the app runs, so going back to Songs finds it as it was.
+    var songFilter = SongFilter()
 
     private(set) var starredSongs: [Song] = []
     private(set) var starredAlbums: [Album] = []
@@ -81,6 +88,9 @@ final class LibraryModel {
         albumRequest += 1
         songs = []
         songsState = .idle
+        songsReceived = 0
+        songsAreSample = false
+        songFilter = SongFilter()
         playlists = []
         albums = []
         albumOffset = 0
@@ -204,18 +214,7 @@ final class LibraryModel {
         }
     }
 
-    // MARK: - Songs (random sample — see endpoint note)
-
-    func loadSongsIfNeeded() async {
-        guard songs.isEmpty else { return }
-        if case .loading = songsState { return }
-        await load("song", into: \.songsState) { () async throws(SubsonicError) in
-            songs = try await client.list(.randomSongs(size: 500), of: Song.self)
-        }
-    }
-
-    /// A fresh random batch for whole-library shuffle (Shuffle All). Distinct
-    /// from the Songs sample above so the visible list isn't disturbed.
+    /// A fresh random batch for whole-library shuffle (Shuffle Library).
     /// Best-effort: an empty result simply leaves playback untouched.
     func randomBatch(size: Int = 500) async -> [Song] {
         await fetchList(.randomSongs(size: size))
@@ -226,7 +225,7 @@ final class LibraryModel {
     private var genresLoading = false
 
     func loadGenresIfNeeded() async {
-        // Albums and the column browser can both request genres at once.
+        // Two appearances of the Albums page can overlap.
         guard genres.isEmpty, !genresLoading else { return }
         genresLoading = true
         defer { genresLoading = false }
