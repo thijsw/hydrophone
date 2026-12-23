@@ -1,13 +1,16 @@
 import SwiftUI
 
-/// Shuffle · previous / play / next · repeat, shared by the player bar and the
-/// menu-bar panel.
+/// Shuffle · previous / play / next · repeat, shared by all players.
 struct TransportCluster: View {
+    /// With shuffle and repeat.
+    var hasModes = true
     @Environment(PlayerModel.self) private var player
 
     var body: some View {
         HStack(spacing: 8) {
-            toggle("shuffle", label: "Shuffle", active: player.shuffle) { player.shuffle.toggle() }
+            if hasModes {
+                toggle("shuffle", label: "Shuffle", active: player.shuffle) { player.shuffle.toggle() }
+            }
 
             Button { player.previous() } label: { Label("Previous", systemImage: "backward.fill") }
                 .buttonStyle(IconButtonStyle())
@@ -26,8 +29,10 @@ struct TransportCluster: View {
             Button { player.next() } label: { Label("Next", systemImage: "forward.fill") }
                 .buttonStyle(IconButtonStyle())
 
-            toggle(player.repeatMode == .one ? "repeat.1" : "repeat", label: "Repeat",
-                   active: player.repeatMode != .off) { player.cycleRepeat() }
+            if hasModes {
+                toggle(player.repeatMode == .one ? "repeat.1" : "repeat", label: "Repeat",
+                       active: player.repeatMode != .off) { player.cycleRepeat() }
+            }
         }
         .disabled(player.currentTrack == nil)
     }

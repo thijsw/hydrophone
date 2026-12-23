@@ -41,6 +41,8 @@ extension ShapeStyle where Self == Color {
     static var raised: Color { Color(nsColor: Palette.raised) }
     static var hover: Color { Color(nsColor: Palette.hover) }
     static var selected: Color { Color(nsColor: Palette.selected) }
+    /// Slider tracks, badges and lit buttons: `selected`, but on glass, too.
+    static var well: Color { .primary.opacity(0.12) }
     static var hairline: Color { Color(nsColor: Palette.hairline) }
     static var outline: Color { Color(nsColor: Palette.outline) }
     static var ink: Color { Color(nsColor: Palette.ink) }
@@ -129,7 +131,7 @@ struct Badge: View {
             .foregroundStyle(isHiRes ? .hiRes : .ink2)
             .padding(.horizontal, 6)
             .frame(height: 20)
-            .background(isHiRes ? .hiRes.opacity(0.16) : .selected, in: RoundedRectangle(cornerRadius: 4))
+            .background(isHiRes ? .hiRes.opacity(0.16) : .well, in: RoundedRectangle(cornerRadius: 4))
     }
 }
 
@@ -193,7 +195,7 @@ struct IconButtonStyle: ButtonStyle {
             .font(.system(size: 13))
             .foregroundStyle(isOn || hovering ? .ink : .ink2)
             .frame(width: 28, height: 28)
-            .background(hovering || isOn ? .selected : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .background(hovering || isOn ? .well : .clear, in: RoundedRectangle(cornerRadius: 6))
             .contentShape(RoundedRectangle(cornerRadius: 6))
             .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.35)
             .onHover { hovering = $0 && isEnabled }

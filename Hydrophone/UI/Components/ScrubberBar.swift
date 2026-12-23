@@ -10,7 +10,7 @@ struct ScrubberBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            time(position, alignment: .trailing)
+            time(position, alignment: .leading)
             SlimSlider(
                 value: Binding(get: { position }, set: { scrubValue = $0 }),
                 range: 0...max(player.duration, 1),
@@ -23,7 +23,7 @@ struct ScrubberBar: View {
                 }
             }
             .accessibilityLabel("Playback position")
-            time(player.duration, alignment: .leading)
+            time(player.duration, alignment: .trailing)
         }
         .disabled(player.currentTrack == nil)
     }

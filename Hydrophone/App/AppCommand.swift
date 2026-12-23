@@ -78,7 +78,7 @@ enum AppCommand: Hashable {
         case .star:
             guard let track = app.player.currentTrack else { return }
             Task { await app.library.toggleStarred(track) }
-        case .showAlbum: app.requestShowCurrentAlbum()
+        case .showAlbum: app.showCurrentAlbum()
         case .shuffleLibrary: app.shuffleLibrary()
         case .shuffleAlbums: app.shuffleAlbums()
         case .toggleQueue:

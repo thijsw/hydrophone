@@ -31,12 +31,13 @@ final class AppModel {
     /// Quick search (⌘K) is open.
     var isQuickSearching = false
 
-    /// Bumped by Controls → Show Album in Library (⇧⌘L) and the player
-    /// bar's cover; RootView resolves the current track's album and opens it.
-    private(set) var showCurrentAlbumRequests = 0
+    /// The mini player is on screen; it keeps this up to date itself.
+    var isMiniPlayerOpen = false
 
-    func requestShowCurrentAlbum() {
-        showCurrentAlbumRequests += 1
+    /// Open the current track's album in the main window.
+    func showCurrentAlbum() {
+        guard let id = player.currentTrack?.albumId else { return }
+        Task { if let album = await library.album(id: id) { navigator.openAlbum(album) } }
     }
 
     /// True while a mix is being assembled: the fetches take a moment.

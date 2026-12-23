@@ -30,7 +30,7 @@ struct SlimSlider: View {
             let thumbX = thumbRadius + fraction * usable
 
             ZStack(alignment: .leading) {
-                Capsule().fill(.selected)
+                Capsule().fill(.well)
                     .frame(height: trackHeight)
                 Capsule().fill(active ? activeFill : .ink)
                     .frame(width: fraction * width, height: trackHeight)

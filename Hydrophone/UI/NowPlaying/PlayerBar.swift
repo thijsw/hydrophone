@@ -33,7 +33,7 @@ private struct CurrentTrackLabel: View {
     var body: some View {
         if let song = player.currentTrack {
             HStack(spacing: 12) {
-                Button { app.requestShowCurrentAlbum() } label: {
+                Button { app.showCurrentAlbum() } label: {
                     ArtworkView(coverArt: song.coverArt, cacheKey: song.artworkKey,
                                 size: 48, cornerRadius: 4, title: song.album ?? song.title)
                 }

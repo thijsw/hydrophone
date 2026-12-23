@@ -122,7 +122,7 @@ private struct HomeResumeCard: View {
             HomeCard(coverArt: song.coverArt, cacheKey: song.artworkKey, cover: song.album ?? song.title,
                      eyebrow: "Pick up where you left off", title: song.title,
                      detail: [song.artist, queueDetail].compactMap(\.self).joined(separator: " · "),
-                     action: "Resume", play: player.togglePlayPause, open: app.requestShowCurrentAlbum)
+                     action: "Resume", play: player.togglePlayPause, open: app.showCurrentAlbum)
         } else if let album = recent {
             HomeCard(coverArt: album.coverArt, cacheKey: album.artworkKey, cover: album.name,
                      eyebrow: "Jump back in", title: album.name, detail: album.artist ?? "—",

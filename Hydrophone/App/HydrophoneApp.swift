@@ -25,7 +25,19 @@ struct HydrophoneApp: App {
         }
         .defaultSize(width: 1180, height: 760)
         .windowToolbarStyle(.unified)
+        .keyboardShortcut("0", modifiers: .command)
         .commands { HydrophoneCommands(app: app) }
+
+        Window("Mini Player", id: MiniPlayer.windowID) {
+            MiniPlayer()
+                .environment(app)
+                .environment(app.player)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+        .defaultPosition(.topTrailing)
+        // Its own menu item could only open it: View → Show Mini Player toggles.
+        .commandsRemoved()
 
         Settings {
             SettingsView()

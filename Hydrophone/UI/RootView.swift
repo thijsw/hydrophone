@@ -100,10 +100,6 @@ struct RootView: View {
             if !query.isEmpty, navigator.album != nil { navigator.closeAlbum() }
         }
         .task(id: navigator.album?.artworkKey) { await updateTint() }
-        // The request to show the current album (menu, player bar) lives in
-        // their own modifier — inlining them here pushed body past what the
-        // type-checker resolves in reasonable time.
-        .modifier(CurrentTrackCommands(searchText: $searchText))
         // Going elsewhere leaves the search; opening an album from it doesn't.
         .onChange(of: navigator.root) { searchText = "" }
         .task {
@@ -179,29 +175,6 @@ struct RootView: View {
             case .starred: StarredView()
             case let .playlist(id): PlaylistDetailView(playlistID: id).id(id)
             }
-        }
-    }
-
-    /// Handler for Show Album in Library (⇧⌘L / the player bar's cover). A
-    /// separate modifier to keep RootView.body type-checkable.
-    private struct CurrentTrackCommands: ViewModifier {
-        @Binding var searchText: String
-        @Environment(Navigator.self) private var navigator
-        @Environment(AppModel.self) private var app
-        @Environment(PlayerModel.self) private var player
-        @Environment(LibraryModel.self) private var library
-
-        func body(content: Content) -> some View {
-            content
-                .onChange(of: app.showCurrentAlbumRequests) {
-                    guard let albumId = player.currentTrack?.albumId else { return }
-                    Task {
-                        if let album = await library.album(id: albumId) {
-                            searchText = ""
-                            navigator.openAlbum(album)
-                        }
-                    }
-                }
         }
     }
 

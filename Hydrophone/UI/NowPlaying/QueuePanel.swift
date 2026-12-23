@@ -6,8 +6,7 @@ import UniformTypeIdentifiers
 struct QueuePanel: View {
     @Environment(PlayerModel.self) private var player
     @Environment(LibraryModel.self) private var library
-    /// When the current track ends (nil while that says nothing about the rest).
-    @State private var currentEnd: Date?
+    @State private var clock = QueueClock()
     @State private var showSave = false
     @State private var playlistName = ""
 
@@ -17,19 +16,12 @@ struct QueuePanel: View {
             if let current = player.currentTrack {
                 CurrentTrackCard(song: current).padding(.horizontal, 8)
             }
-            HStack {
-                Eyebrow("Up next")
-                Spacer()
-                if let end = startTimes.last, !player.upNext.isEmpty {
-                    Text("ends \(end.formatted(date: .omitted, time: .shortened))")
-                        .font(.geistMono(11)).foregroundStyle(.ink3)
-                }
-            }
-            .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 6)
+            UpNextHeader(end: player.upNext.isEmpty ? nil : clock.times(for: player.upNext).last)
+                .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 6)
             queue
         }
         .background(.raised)
-        .task(id: clockID) { await followClock() }
+        .task(id: QueueClock.id(of: player)) { await clock.follow(player) }
         .alert("Save Queue as Playlist", isPresented: $showSave) {
             TextField("Name", text: $playlistName)
             Button("Save") {
@@ -78,7 +70,7 @@ struct QueuePanel: View {
             // rows — those break the List's row-drag reordering); its
             // local indices map back to queue offsets via `base`.
             let base = (player.currentIndex ?? -1) + 1
-            let starts = startTimes
+            let starts = clock.times(for: player.upNext)
             List {
                 // NOTE: no tap gestures / contentShape on these rows —
                 // they claim the mouse-down and kill .onMove row dragging.
@@ -117,32 +109,6 @@ struct QueuePanel: View {
         }
     }
 
-    // MARK: - Clock times
-
-    /// When each upcoming track starts, and as a last element when all end.
-    private var startTimes: [Date] {
-        guard let currentEnd else { return [] }
-        return player.upNext.reduce(into: [currentEnd]) { times, song in
-            times.append(times[times.count - 1].addingTimeInterval(TimeInterval(song.duration ?? 0)))
-        }
-    }
-
-    private var clockID: String { "\(player.currentIndex ?? -1)-\(player.isPlaying)-\(player.repeatMode)" }
-
-    /// Reads the playhead now and then instead of observing it, which would
-    /// redraw the list several times a second. Repeating has no end to tell.
-    private func followClock() async {
-        while !Task.isCancelled {
-            if player.currentTrack == nil || player.repeatMode != .off {
-                currentEnd = nil
-            } else {
-                let end = Date.now.addingTimeInterval(max(player.duration - player.position, 0))
-                if abs(end.timeIntervalSince(currentEnd ?? .distantPast)) > 5 { currentEnd = end }
-            }
-            try? await Task.sleep(for: .seconds(5))
-        }
-    }
-
     /// Decode `DraggedTrack` payloads from dropped item providers and insert
     /// their songs at the given queue index. Provider order isn't guaranteed
     /// for multi-item drags — the payloads' source row indices restore the
@@ -163,6 +129,21 @@ struct QueuePanel: View {
             }
             let songs = dropped.sorted { $0.index < $1.index }.compactMap(\.song)
             player.insertInQueue(songs, at: index)
+        }
+    }
+}
+
+/// Above the upcoming tracks, with the time the last one ends.
+struct UpNextHeader: View {
+    var end: Date?
+
+    var body: some View {
+        HStack {
+            Eyebrow("Up next")
+            Spacer()
+            if let end {
+                Text("ends \(QueueClock.text(end))").font(.geistMono(11)).foregroundStyle(.ink3)
+            }
         }
     }
 }
@@ -230,7 +211,7 @@ private struct QueueRow: View {
                     .help("Remove")
                     .accessibilityLabel("Remove \(song.title)")
             } else {
-                Text(start?.formatted(date: .omitted, time: .shortened) ?? formatTime(song.duration))
+                Text(start.map(QueueClock.text) ?? formatTime(song.duration))
                     .font(.geistMono(11)).foregroundStyle(.ink3)
             }
         }

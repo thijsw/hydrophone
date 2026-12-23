@@ -6,6 +6,9 @@ struct HydrophoneCommands: Commands {
     let app: AppModel
     @AppStorage(AppCommand.queueKey) private var showQueue = false
     @Environment(\.openWindow) private var openWindow
+    private var toggleMiniPlayer = ToggleMiniPlayer()
+
+    init(app: AppModel) { self.app = app }
 
     var body: some Commands {
         // ⌘N creates a playlist, like Music/iTunes (replaces New Window).
@@ -38,6 +41,11 @@ struct HydrophoneCommands: Commands {
             Toggle("Show Queue", isOn: $showQueue)
                 .keyboardShortcut(AppCommand.toggleQueue.shortcut)
                 .disabled(!AppCommand.toggleQueue.isEnabled(in: app))
+            Toggle("Show Mini Player", isOn: Binding(
+                get: { app.isMiniPlayerOpen },
+                set: { _ in toggleMiniPlayer(in: app) }
+            ))
+            .keyboardShortcut("m", modifiers: [.command, .shift])
             Divider()
         }
 
