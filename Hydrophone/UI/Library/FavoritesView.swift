@@ -16,7 +16,7 @@ struct FavoritesView: View {
             } else {
                 VStack(spacing: 0) {
                     if !library.starredAlbums.isEmpty {
-                        AlbumShelf(albums: library.starredAlbums)
+                        AlbumShelf(albums: library.starredAlbums).padding(.top, 16)
                         Divider()
                     }
                     if !library.starredSongs.isEmpty {

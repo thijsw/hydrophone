@@ -63,8 +63,7 @@ final class LibraryModel {
     private(set) var homeRecent: [Album] = []
     private(set) var homeFrequent: [Album] = []
     private(set) var homeRandom: [Album] = []
-    private(set) var homeLoaded = false
-    private var homeLoading = false
+    private(set) var homeState: Load<Void> = .idle
 
     // Internal setter (not private): playlist CRUD lives in
     // LibraryModel+Playlists.swift.
@@ -110,7 +109,7 @@ final class LibraryModel {
         homeRecent = []
         homeFrequent = []
         homeRandom = []
-        homeLoaded = false
+        homeState = .idle
     }
 
     // MARK: - Albums (paginated)
@@ -361,27 +360,36 @@ final class LibraryModel {
 
 extension LibraryModel {
     func loadHomeIfNeeded() async {
-        guard !homeLoaded, !homeLoading else { return }
+        if case .loaded = homeState { return }
         await reloadHome()
     }
 
-    /// The four shelves load concurrently; a shelf the server can't provide
-    /// simply stays empty (the view hides it).
+    /// The four groups load concurrently. The newest albums are there on any
+    /// server with music, so they decide whether loading worked; another group
+    /// the server can't provide stays empty (the view hides it).
     func reloadHome() async {
-        guard !homeLoading else { return }
-        homeLoading = true
-        defer { homeLoading = false }
-        async let newest = albumList(type: "newest")
+        if case .loading = homeState { return }
+        let request = epoch
+        homeState = .loading
         async let recent = albumList(type: "recent")
         async let frequent = albumList(type: "frequent")
         async let random = albumList(type: "random")
-        (homeNewest, homeRecent, homeFrequent, homeRandom)
-            = await (newest, recent, frequent, random)
-        // All-empty almost always means the fetches failed (offline at
-        // launch) — stay "unloaded" so the next appearance retries instead
-        // of showing an empty Home until relaunch.
-        homeLoaded = !(homeNewest.isEmpty && homeRecent.isEmpty
-                       && homeFrequent.isEmpty && homeRandom.isEmpty)
+        let result: Load<Void>
+        var newest: [Album] = []
+        do {
+            newest = try await client.list(.albumList2(type: "newest", size: 20, offset: 0), of: Album.self)
+            result = .loaded(())
+        } catch {
+            result = .failed(error.userMessage)
+        }
+        let others = await (recent, frequent, random)
+        // Another server or account by now.
+        guard request == epoch else { return }
+        if case .loaded = result {
+            homeNewest = newest
+            (homeRecent, homeFrequent, homeRandom) = others
+        }
+        homeState = result
     }
 
     /// Re-roll just the Random shelf (the Home view's refresh button).

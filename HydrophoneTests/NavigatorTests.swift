@@ -61,4 +61,20 @@ struct NavigatorTests {
         #expect(navigator.place == .init(section: .albums))
         #expect(!navigator.canGoBack)
     }
+
+    @Test func openedArtistsAreStepsAndBrowsedOnesAreNot() {
+        let (miles, burial, bjork) = (Artist(id: "m", name: "Miles"), Artist(id: "u", name: "Burial"),
+                                      Artist(id: "b", name: "Björk"))
+        navigator.openArtist(miles)
+        navigator.showArtist(burial)
+        navigator.openAlbum(album)
+        navigator.openArtist(bjork)
+        #expect(navigator.lastArtistID == "b")
+        navigator.goBack()
+        #expect(navigator.place == .init(section: .artists, artist: burial, album: album))
+        navigator.goBack()
+        #expect(navigator.place.artist == burial)
+        navigator.goBack()
+        #expect(navigator.section == .home)
+    }
 }

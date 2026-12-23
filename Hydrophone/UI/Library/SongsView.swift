@@ -39,13 +39,7 @@ struct SongsView: View {
             case .idle, .loading: ProgressView()
             case .loaded: ContentUnavailableView("No Songs", systemImage: "music.note")
             case let .failed(message):
-                ContentUnavailableView {
-                    Label("Can’t Load Songs", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(message)
-                } actions: {
-                    Button("Try Again") { library.loadSongsIfNeeded() }.buttonStyle(PillButtonStyle())
-                }
+                LoadFailedView(title: "Can’t Load Songs", message: message) { library.loadSongsIfNeeded() }
             }
         }
     }
@@ -106,10 +100,7 @@ private struct FacetButton: View {
 
     var body: some View {
         Button { isOpen = true } label: {
-            HStack(spacing: 6) {
-                Text(label).lineLimit(1).frame(maxWidth: 160).fixedSize()
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
-            }
+            PillMenuLabel(label)
         }
         .buttonStyle(PillButtonStyle(kind: filter[facet].isEmpty ? .outlined : .filled))
         .accessibilityLabel("\(name): \(filter[facet].isEmpty ? "all" : label)")

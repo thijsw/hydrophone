@@ -8,20 +8,24 @@ import Observation
 final class Navigator {
     struct Place: Equatable {
         var section: SidebarSelection
+        /// Artist shown in the Artists section (nil = the last one, or the first).
+        var artist: Artist?
         /// Album opened over the section (nil = the section itself).
         var album: Album?
     }
 
     private(set) var place: Place {
-        didSet { defaults.set(place.section.rawValue, forKey: Self.sectionKey) }
+        didSet {
+            defaults.set(place.section.rawValue, forKey: Self.sectionKey)
+            if let artist = place.artist { defaults.set(artist.id, forKey: Self.artistKey) }
+        }
     }
     private var past: [Place] = []
     private var future: [Place] = []
-    /// Artist the Artists section should select next (handed off from search).
-    var pendingArtist: Artist?
 
     @ObservationIgnored private let defaults: UserDefaults
     private static let sectionKey = "sidebarSelection"
+    private static let artistKey = "artistsSelectedID"
 
     /// Reopens on the last-used section.
     init(defaults: UserDefaults = .standard) {
@@ -32,18 +36,21 @@ final class Navigator {
 
     var section: SidebarSelection { place.section }
     var album: Album? { place.album }
+    /// The place without an album over it.
+    var root: Place { Place(section: place.section, artist: place.artist) }
+    var lastArtistID: Artist.ID? { defaults.string(forKey: Self.artistKey) }
     var canGoBack: Bool { !past.isEmpty }
     var canGoForward: Bool { !future.isEmpty }
 
     /// Also how a section returns to its root when its row is clicked again.
     func open(_ section: SidebarSelection) { go(to: Place(section: section)) }
-    func openAlbum(_ album: Album) { go(to: Place(section: section, album: album)) }
-    func closeAlbum() { open(section) }
+    func openAlbum(_ album: Album) { go(to: Place(section: section, artist: place.artist, album: album)) }
+    func closeAlbum() { go(to: root) }
+    func openArtist(_ artist: Artist) { go(to: Place(section: .artists, artist: artist)) }
 
-    func openArtist(_ artist: Artist) {
-        pendingArtist = artist
-        open(.artists)
-    }
+    /// Browsing the artist list: not a step to go back to, or walking down it
+    /// with the arrow keys would fill the history.
+    func showArtist(_ artist: Artist) { place = Place(section: .artists, artist: artist) }
 
     func goBack() {
         guard let previous = past.popLast() else { return }
@@ -61,7 +68,8 @@ final class Navigator {
     func reset() {
         past = []
         future = []
-        if case .playlist = section { place = Place(section: .home) } else { place.album = nil }
+        if case .playlist = section { place = Place(section: .home) } else { place = Place(section: section) }
+        defaults.removeObject(forKey: Self.artistKey)
     }
 
     /// A deleted playlist can't be visited again.

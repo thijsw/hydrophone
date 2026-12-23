@@ -1,92 +1,118 @@
 import SwiftUI
 
-/// Artists as a master-detail split (no push navigation): the artist list on
-/// the left, the selected artist's albums on the right. Search hands an artist
-/// off via `Navigator.pendingArtist`.
+/// Artists as a list with the selected one's page beside it. Which one that is
+/// belongs to the `Navigator`, so back and forward know it.
 struct ArtistsView: View {
     @Environment(AppModel.self) private var app
     @Environment(LibraryModel.self) private var library
     @Environment(Navigator.self) private var navigator
-    /// Persisted, not @State: opening an album replaces this whole view in
-    /// the detail column (RootView), so view state dies while browsing an
-    /// album — Back must land on the same artist. Doubles as cross-launch
-    /// restoration (the app-wide @AppStorage pattern).
-    @AppStorage("artistsSelectedID") private var selectedID: Artist.ID?
+    /// Too narrow for names beside the page: portraits only.
+    @State private var isCompact = false
 
     private var selected: Artist? {
-        library.artists.first { $0.id == selectedID } ?? library.artists.first
+        func listed(_ id: Artist.ID?) -> Artist? { library.artists.first { $0.id == id } }
+        // Someone who only appears on tracks isn't in the list, but has a page.
+        if let artist = navigator.place.artist { return listed(artist.id) ?? artist }
+        return listed(navigator.lastArtistID) ?? library.artists.first
     }
 
     var body: some View {
         HStack(spacing: 0) {
-            List(selection: $selectedID) {
+            list.frame(width: isCompact ? 72 : 232)
+            Rectangle().fill(.hairline).frame(width: 1)
+            if let artist = selected {
+                // A new page per artist, rather than the last one's albums
+                // under the next one's name.
+                ArtistDetailView(artist: artist).id(artist.id)
+            } else {
+                placeholder.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .onGeometryChange(for: Bool.self) { $0.size.width < 640 } action: { isCompact = $0 }
+        .navigationTitle("Artists")
+    }
+
+    @ViewBuilder private var placeholder: some View {
+        switch library.artistsState {
+        case .idle, .loading: ProgressView()
+        case .loaded: ContentUnavailableView("No Artists", systemImage: "music.mic")
+        case let .failed(message):
+            LoadFailedView(title: "Can’t Load Artists", message: message) {
+                Task { await library.loadArtistsIfNeeded() }
+            }
+        }
+    }
+
+    private var list: some View {
+        ScrollViewReader { proxy in
+            List(selection: Binding(
+                get: { selected?.id },
+                set: { id in
+                    if let artist = library.artists.first(where: { $0.id == id }) { navigator.showArtist(artist) }
+                }
+            )) {
                 ForEach(library.artists) { artist in
-                    let isSelected = artist.id == selectedID
-                    HStack(spacing: 10) {
-                        ArtworkView(coverArt: artist.coverArt, size: 36, cornerRadius: 18)
-                        Text(artist.name).lineLimit(1)
-                            .foregroundStyle(isSelected ? .white : .primary)
-                        Spacer()
-                        if let count = artist.albumCount {
-                            Text("\(count)").monospacedDigit()
-                                .foregroundStyle(isSelected ? AnyShapeStyle(.white.opacity(0.8))
-                                                            : AnyShapeStyle(.secondary))
+                    row(artist)
+                        .tag(artist.id)
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(artist.id == selected?.id ? .selected : .clear)
+                                .padding(.horizontal, 8))
+                        .contextMenu {
+                            Button("Start Artist Radio") { app.startRadio(from: artist) }
+                                .disabled(app.isPreparingMix)
                         }
-                    }
-                    .tag(artist.id)
-                    // Accent selection matching the track list (the system
-                    // highlight — suppressed below — renders the accent
-                    // muted through the list material).
-                    .listRowBackground(isSelected ? Color.accentColor : nil)
-                    .contextMenu {
-                        Button("Start Artist Radio") { app.startRadio(from: artist) }
-                            .disabled(app.isPreparingMix)
-                    }
                 }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(ListSelectionHighlightDisabler())
-            .frame(width: 240)
-
-            Divider()
-
-            if let artist = selected {
-                ArtistDetailView(artist: artist)
-            } else {
-                ContentUnavailableView("No Artists", systemImage: "music.mic")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
-        .navigationTitle("Artists")
-        .task {
-            await library.loadArtistsIfNeeded()
-            if selectedID == nil { selectedID = library.artists.first?.id }
-        }
-        // Consume an artist handed off from search results.
-        .task(id: navigator.pendingArtist) {
-            if let artist = navigator.pendingArtist {
-                selectedID = artist.id
-                navigator.pendingArtist = nil
+            // Opened from elsewhere: bring the artist into view.
+            .task(id: "\(library.artists.count)-\(navigator.place.artist?.id ?? "")") {
+                if let id = selected?.id { proxy.scrollTo(id) }
             }
         }
     }
+
+    private func row(_ artist: Artist) -> some View {
+        HStack(spacing: 10) {
+            ArtworkView(coverArt: artist.coverArt, size: 36, cornerRadius: 18, title: artist.name)
+            if !isCompact {
+                Text(artist.name).font(.geist(13)).foregroundStyle(.ink).lineLimit(1)
+                Spacer(minLength: 4)
+                if let count = artist.albumCount {
+                    Text("\(count)").font(.geistMono(11)).foregroundStyle(.ink3)
+                }
+            }
+        }
+        .padding(.horizontal, 8).padding(.vertical, 2)
+        .help(isCompact ? artist.name : "")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(artist.name)
+    }
 }
 
-/// The selected artist's albums as a grid, under a header with the artist's
-/// portrait, bio (from `getArtistInfo2`) and an Artist Radio button; similar
-/// artists shelf below. Selecting an album opens it in place (via `Navigator`).
+/// An artist's page: portrait and bio, their most popular songs, their albums
+/// and similar artists.
 struct ArtistDetailView: View {
     let artist: Artist
     @Environment(AppModel.self) private var app
     @Environment(LibraryModel.self) private var library
-    @Environment(Navigator.self) private var navigator
-    @State private var albums: [Album] = []
+    @State private var albumsState: LibraryModel.Load<[Album]> = .loading
+    /// Bumped to load again.
+    @State private var attempt = 0
+    @State private var topSongs: [Song] = []
     @State private var info: ArtistInfo?
     /// Persisted (not @State) as the id of the artist whose bio is expanded:
     /// opening an album tears this view down, and Back must not collapse the
     /// bio. A different artist naturally reads as collapsed.
     @AppStorage("artistBioExpandedID") private var bioExpandedID = ""
+
+    private var albums: [Album] {
+        if case let .loaded(albums) = albumsState { return albums }
+        return []
+    }
 
     private var bioExpanded: Bool { bioExpandedID == artist.id }
 
@@ -105,95 +131,120 @@ struct ArtistDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                header
-                bio
-                AlignedAdaptiveGrid(tileMinimum: 150, spacing: 16) {
-                    ForEach(albums) { album in
-                        Button { navigator.openAlbum(album) } label: {
-                            AlbumGridCell(coverArt: album.coverArt,
-                                          cacheKey: album.artworkKey,
-                                          title: album.name,
-                                          subtitle: album.year.map(String.init))
-                        }
-                        .buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 32) {
+                header.padding(.horizontal, 24)
+                if !topSongs.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SectionTitle("Top Songs").padding(.horizontal, 24)
+                        TrackTableView(tracks: topSongs, columns: [.title, .album, .plays, .time], fitsContent: true)
                     }
                 }
-                .padding()
-                similarArtists
+                albumsSection
+                if let similar = info?.similarArtist, !similar.isEmpty {
+                    Shelf(title: "Similar Artists") {
+                        ForEach(similar) { ArtistTile(artist: $0) }
+                    }
+                }
             }
+            .padding(.vertical, 24)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollPosition(id: scrollBinding, anchor: .top)
-        .task(id: artist.id) {
-            async let albumsLoad = library.albums(forArtist: artist.id)
+        .task(id: attempt) {
             async let infoLoad = library.artistInfo(id: artist.id)
-            let (loadedAlbums, loadedInfo) = await (albumsLoad, infoLoad)
-            // Cancelled loads (artist switched underneath) resolve empty —
-            // don't clobber the shown artist's grid/bio with them.
-            if Task.isCancelled { return }
-            (albums, info) = (loadedAlbums, loadedInfo)
+            async let topLoad = library.topSongs(artist: artist.name, count: 5)
+            // Each as it arrives: the biography can take the server a while.
+            do throws(SubsonicError) {
+                albumsState = .loaded(try await library.albums(forArtist: artist.id))
+            } catch {
+                albumsState = .failed(error.userMessage)
+            }
+            topSongs = await topLoad
+            info = await infoLoad
         }
     }
 
-    private var header: some View {
-        HStack(spacing: 14) {
-            ArtworkView(coverArt: artist.coverArt, size: 84, cornerRadius: 42)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(artist.name).font(.title2).bold()
-                Button {
-                    app.startRadio(from: artist)
-                } label: {
-                    Label {
-                        Text("Artist Radio")
-                    } icon: {
-                        if app.isPreparingMix {
-                            ProgressView().controlSize(.mini)
-                        } else {
-                            Image(systemName: "dot.radiowaves.left.and.right")
-                        }
-                    }
+    @ViewBuilder private var albumsSection: some View {
+        switch albumsState {
+        case .idle, .loading:
+            ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+        case let .loaded(albums) where !albums.isEmpty:
+            VStack(alignment: .leading, spacing: 14) {
+                SectionTitle("Albums")
+                AlignedAdaptiveGrid(tileMinimum: 148, spacing: 20) { _ in
+                    ForEach(albums) { AlbumTile(album: $0, subtitle: $0.year.map(String.init)) }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(app.isPreparingMix)
-                .help("Play a mix of this artist and similar music")
             }
+            .padding(.horizontal, 24)
+        case .loaded: EmptyView()
+        case let .failed(message):
+            LoadFailedView(title: "Can’t Load Albums", message: message) {
+                albumsState = .loading
+                attempt += 1
+            }
+            .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal).padding(.top, 14)
+    }
+
+    // MARK: - Header
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 24) {
+                    portrait
+                    titleAndButtons
+                }
+                VStack(alignment: .leading, spacing: 16) {
+                    portrait
+                    titleAndButtons
+                }
+            }
+            bio
+        }
+    }
+
+    private var portrait: some View {
+        ArtworkView(coverArt: artist.coverArt, size: 128, cornerRadius: 64, title: artist.name)
+    }
+
+    private var titleAndButtons: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            PageTitle(artist.name)
+            if !albums.isEmpty { Text(albumSummary).font(.geistMono(12)).foregroundStyle(.ink2) }
+            HStack(spacing: 8) {
+                Button("Play") { app.play(albums: albums) }
+                    .buttonStyle(PillButtonStyle(kind: .filled))
+                    .disabled(albums.isEmpty)
+                Button("Shuffle") { app.play(albums: albums, shuffled: true) }
+                    .disabled(albums.isEmpty)
+                Button("Radio") { app.startRadio(from: artist) }
+                    .help("Play a mix of this artist and similar music")
+            }
+            .buttonStyle(PillButtonStyle())
+            .disabled(app.isPreparingMix)
+        }
+    }
+
+    private var albumSummary: String {
+        let songs = albums.reduce(0) { $0 + ($1.songCount ?? 0) }
+        return "\(albums.count) album\(albums.count == 1 ? "" : "s") · \(songs) song\(songs == 1 ? "" : "s")"
     }
 
     @ViewBuilder private var bio: some View {
         if let text = info?.plainBiography {
-            Text(text)
-                .font(.callout).foregroundStyle(.secondary)
-                .lineLimit(bioExpanded ? nil : 3)
-                .padding(.horizontal).padding(.top, 10)
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    withAnimation { bioExpandedID = bioExpanded ? "" : artist.id }
-                }
-                .help(bioExpanded ? "Click to collapse" : "Click to read the full bio")
-                .accessibilityAddTraits(.isButton)
-        }
-    }
-
-    @ViewBuilder private var similarArtists: some View {
-        if let similar = info?.similarArtist, !similar.isEmpty {
-            Divider().padding(.horizontal)
-            Shelf(title: "Similar Artists") {
-                ForEach(similar) { other in
-                    Button { navigator.openArtist(other) } label: {
-                        VStack(spacing: 6) {
-                            ArtworkView(coverArt: other.coverArt, size: 64, cornerRadius: 32)
-                            Text(other.name).font(.caption).lineLimit(1)
-                        }
-                        .frame(width: 90)
-                    }
-                    .buttonStyle(.plain)
-                }
+            Button {
+                withAnimation { bioExpandedID = bioExpanded ? "" : artist.id }
+            } label: {
+                Text(text)
+                    .font(.geist(13)).lineSpacing(3).foregroundStyle(.ink2)
+                    .lineLimit(bioExpanded ? nil : 3)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: 680, alignment: .leading)
+                    .contentShape(Rectangle())
             }
-            .padding(.bottom, 6)
+            .buttonStyle(.plain)
+            .help(bioExpanded ? "Show less" : "Read the full biography")
         }
     }
 }

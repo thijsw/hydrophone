@@ -89,6 +89,35 @@ struct Eyebrow: View {
     }
 }
 
+/// Above a group of albums or songs on a page.
+struct SectionTitle: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(.geist(18, .medium)).kerning(-0.2)
+            .foregroundStyle(.ink)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A page's own name, large where it fits on one line.
+struct PageTitle: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(text).font(.geist(44, .medium)).kerning(-1.1).lineLimit(1)
+            Text(text).font(.geist(28, .medium)).kerning(-0.5).lineLimit(3)
+        }
+        .foregroundStyle(.ink)
+        .textSelection(.enabled)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
 /// "FLAC", "24/96": a small technical label.
 struct Badge: View {
     let text: String
@@ -135,6 +164,19 @@ struct PillButtonStyle: ButtonStyle {
         case .filled: .ink
         case .outlined: .clear
         case .playing: .pulse
+        }
+    }
+}
+
+/// Text and chevron, for a pill that opens a menu or popover.
+struct PillMenuLabel: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(text).lineLimit(1).frame(maxWidth: 160).fixedSize()
+            Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
         }
     }
 }

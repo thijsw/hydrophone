@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The Home page: a time-of-day greeting, a "Jump Back In" hero card for the
-/// most recently played album (blurred-artwork backdrop, inline Play), then
-/// discovery shelves at varied sizes. Backed by the server's `getAlbumList2`
-/// list types; Recently/Most Played are fed by the app's own scrobbling.
+/// The Home page: a greeting with a way back into the music, then albums to
+/// go on with, each group in its own form. Backed by the server's
+/// `getAlbumList2` list types; recently and most played are fed by the app's
+/// own scrobbling.
 struct HomeView: View {
     @Environment(LibraryModel.self) private var library
 
@@ -25,40 +25,39 @@ struct HomeView: View {
 
     var body: some View {
         Group {
-            if !library.homeLoaded {
-                ProgressView()
-            } else if allEmpty {
-                ContentUnavailableView("Nothing Here Yet", systemImage: "house",
-                                       description: Text("Albums appear here as your library grows."))
+            if allEmpty {
+                switch library.homeState {
+                case .idle, .loading: ProgressView()
+                case .loaded:
+                    ContentUnavailableView("Nothing Here Yet", systemImage: "house",
+                                           description: Text("Albums appear here as your library grows."))
+                case let .failed(message):
+                    LoadFailedView(title: "Can’t Load Home", message: message) {
+                        Task { await library.reloadHome() }
+                    }
+                }
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 22) {
-                        Text(greeting)
-                            .font(.system(size: 28, weight: .bold))
-                            .padding(.horizontal, 20)
-                            .id("greeting")
-
-                        if let hero = library.homeRecent.first {
-                            HomeHeroCard(album: hero)
-                                .padding(.horizontal, 20)
-                                .id("hero")
+                    VStack(alignment: .leading, spacing: 28) {
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text(greeting).font(.geist(28, .medium)).kerning(-0.5).foregroundStyle(.ink)
+                            HomeResumeCard()
                         }
+                        .padding(.horizontal, 24)
+                        .id("greeting")
 
-                        // The hero already features the most recent album, so
-                        // its shelf continues from the second entry.
-                        shelf("Keep Listening", Array(library.homeRecent.dropFirst()))
-                            .id("keepListening")
-                        shelf("Recently Added", library.homeNewest, tile: 150)
-                            .id("recentlyAdded")
-                        shelf("Most Played", library.homeFrequent)
-                            .id("mostPlayed")
+                        if !library.homeRecent.isEmpty {
+                            AlbumShelf(title: "Keep Listening", albums: library.homeRecent)
+                                .id("keepListening")
+                        }
+                        if !library.homeNewest.isEmpty { recentlyAdded.id("recentlyAdded") }
+                        if !library.homeFrequent.isEmpty { mostPlayed.id("mostPlayed") }
                         if !library.homeRandom.isEmpty {
-                            AlbumShelf(title: "Random", albums: library.homeRandom,
-                                       accessory: AnyView(rerollButton))
+                            AlbumShelf(title: "Something Else", albums: library.homeRandom) { rerollButton }
                                 .id("random")
                         }
                     }
-                    .padding(.vertical, 20)
+                    .padding(.vertical, 24)
                     .scrollTargetLayout()
                 }
                 .scrollPosition(id: scrollBinding, anchor: .top)
@@ -76,84 +75,146 @@ struct HomeView: View {
         }
     }
 
-    @ViewBuilder
-    private func shelf(_ title: String, _ albums: [Album], tile: CGFloat = 110) -> some View {
-        if !albums.isEmpty {
-            AlbumShelf(title: title, albums: albums, tileSize: tile)
+    private var recentlyAdded: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionTitle("Recently Added")
+            AlignedAdaptiveGrid(tileMinimum: 148, spacing: 20) { columns in
+                ForEach(library.homeNewest.prefix(columns * 2)) {
+                    AlbumTile(album: $0, subtitle: $0.artist ?? "—")
+                }
+            }
         }
+        .padding(.horizontal, 24)
+    }
+
+    private var mostPlayed: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionTitle("Most Played").padding(.horizontal, 8)
+            ForEach(library.homeFrequent.prefix(6)) { HomeAlbumRow(album: $0) }
+        }
+        .padding(.horizontal, 16)
     }
 
     private var rerollButton: some View {
-        Button {
-            Task { await library.rerollRandomAlbums() }
-        } label: {
-            Image(systemName: "arrow.clockwise")
+        Button { Task { await library.rerollRandomAlbums() } } label: {
+            Label("New Random Picks", systemImage: "arrow.clockwise")
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
-        .help("New random picks")
-        .accessibilityLabel("New random picks")
+        .buttonStyle(IconButtonStyle())
+        .help("New Random Picks")
     }
 }
 
-/// Full-width feature card for the most recently played album: cover art on a
-/// blurred, dimmed blow-up of itself, with an inline Play. Clicking the card
-/// opens the album; the Play button starts it immediately.
-private struct HomeHeroCard: View {
-    let album: Album
+/// The way back into the music: the queue as it was left, or else the album
+/// played last. Tinted by its cover.
+private struct HomeResumeCard: View {
+    @Environment(AppModel.self) private var app
     @Environment(LibraryModel.self) private var library
     @Environment(PlayerModel.self) private var player
+    @Environment(Navigator.self) private var navigator
+
+    /// A restored queue that hasn't been started yet.
+    private var waiting: Song? { player.state == .stopped ? player.currentTrack : nil }
+    /// What's playing already needs no way back.
+    private var recent: Album? { library.homeRecent.first { $0.id != player.currentTrack?.albumId } }
+
+    var body: some View {
+        if let song = waiting {
+            HomeCard(coverArt: song.coverArt, cacheKey: song.artworkKey, cover: song.album ?? song.title,
+                     eyebrow: "Pick up where you left off", title: song.title,
+                     detail: [song.artist, queueDetail].compactMap(\.self).joined(separator: " · "),
+                     action: "Resume", play: player.togglePlayPause, open: app.requestShowCurrentAlbum)
+        } else if let album = recent {
+            HomeCard(coverArt: album.coverArt, cacheKey: album.artworkKey, cover: album.name,
+                     eyebrow: "Jump back in", title: album.name, detail: album.artist ?? "—",
+                     action: "Play", play: { app.play(albums: [album]) }, open: { navigator.openAlbum(album) })
+                .disabled(app.isPreparingMix)
+        }
+    }
+
+    private var queueDetail: String {
+        let time = "\(formatTime(player.position)) of \(formatTime(player.duration))"
+        return player.upNext.isEmpty ? time : "\(time), \(player.upNext.count) more in queue"
+    }
+}
+
+private struct HomeCard: View {
+    let coverArt: String?
+    let cacheKey: String?
+    /// Name on the cover, for when it's missing.
+    let cover: String
+    let eyebrow: String
+    let title: String
+    let detail: String
+    let action: String
+    let play: () -> Void
+    let open: () -> Void
+    @State private var tint: Color?
+
+    var body: some View {
+        HStack(spacing: 20) {
+            Button(action: open) {
+                ArtworkView(coverArt: coverArt, cacheKey: cacheKey, size: 112, cornerRadius: 8, title: cover)
+                    .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Show Album")
+            VStack(alignment: .leading, spacing: 4) {
+                Eyebrow(eyebrow)
+                Text(title)
+                    .font(.geist(24, .medium)).kerning(-0.4).foregroundStyle(.ink)
+                    .lineLimit(2)
+                Text(detail).font(.geist(13)).foregroundStyle(.ink2).lineLimit(2)
+                Button(action, action: play)
+                    .buttonStyle(PillButtonStyle(kind: .filled))
+                    .padding(.top, 8)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .background {
+            RoundedRectangle(cornerRadius: 12).fill(.hover)
+            if let tint {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(LinearGradient(colors: [tint.opacity(0.4), tint.opacity(0.08)],
+                                         startPoint: .leading, endPoint: .trailing))
+            }
+        }
+        .task(id: cacheKey) {
+            let color = await ArtworkCache.shared.image(coverArt: coverArt, cacheKey: cacheKey, size: 320)?
+                .characteristicColor
+            if !Task.isCancelled { tint = color.map { Color(nsColor: $0) } }
+        }
+    }
+}
+
+/// One of the most played albums, with how often.
+private struct HomeAlbumRow: View {
+    let album: Album
     @Environment(Navigator.self) private var navigator
     @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 22) {
-            ArtworkView(coverArt: album.coverArt, cacheKey: album.artworkKey,
-                        size: 150, cornerRadius: 8)
-                .shadow(color: .black.opacity(0.5), radius: 10, y: 4)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Jump back in")
-                    .font(.caption.weight(.semibold)).textCase(.uppercase).kerning(1.1)
-                    .foregroundStyle(.white.opacity(0.65))
-                Text(album.name)
-                    .font(.title.bold()).foregroundStyle(.white).lineLimit(2)
-                Text(album.artist ?? "—")
-                    .font(.title3).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
-                Button {
-                    Task {
-                        let songs = await library.songs(forAlbum: album.id)
-                        player.play(tracks: songs)
-                    }
-                } label: {
-                    Label("Play", systemImage: "play.fill")
-                        .font(.body.weight(.semibold))
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Color.accentColor)
-                .padding(.top, 10)
-            }
-            Spacer()
-        }
-        .padding(22)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            // The album's own art, blown up and blurred, carries the card's
-            // color; the scrim keeps the white text readable on any cover.
-            ZStack {
+        Button { navigator.openAlbum(album) } label: {
+            HStack(spacing: 12) {
                 ArtworkView(coverArt: album.coverArt, cacheKey: album.artworkKey,
-                            size: 700, cornerRadius: 0)
-                    .blur(radius: 60)
-                    .saturation(1.3)
-                Rectangle().fill(.black.opacity(hovering ? 0.28 : 0.38))
+                            size: 36, cornerRadius: 4, title: album.name)
+                Text(album.name).font(.geist(13, .medium)).foregroundStyle(.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(album.artist ?? "—").font(.geist(13)).foregroundStyle(.ink2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let plays = album.playCount {
+                    Text("\(plays.formatted()) play\(plays == 1 ? "" : "s")")
+                        .font(.geistMono(12)).foregroundStyle(.ink3)
+                        .frame(width: 104, alignment: .trailing)
+                }
             }
+            .lineLimit(1)
+            .padding(.horizontal, 8)
+            .frame(height: 48)
+            .background(hovering ? .hover : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .contentShape(Rectangle())
         }
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .contentShape(RoundedRectangle(cornerRadius: 12))
-        .animation(.easeOut(duration: 0.15), value: hovering)
+        .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .onTapGesture { navigator.openAlbum(album) }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Jump back in: \(album.name) by \(album.artist ?? "unknown artist")")
     }
 }

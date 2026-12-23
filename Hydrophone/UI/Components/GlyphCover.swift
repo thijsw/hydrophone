@@ -4,6 +4,8 @@ import SwiftUI
 struct GlyphCover: View {
     let title: String
     let size: CGFloat
+    /// Center the letters, where a circle would cut them off in the corner.
+    var isRound = false
 
     var body: some View {
         let tone = Self.tone(for: title)
@@ -19,13 +21,13 @@ struct GlyphCover: View {
                 }
             }
         }
-        .overlay(alignment: .bottomLeading) {
+        .overlay(alignment: isRound ? .center : .bottomLeading) {
             Text(Self.letters(of: title))
-                .font(.geistMono(size * 0.62)).kerning(-size * 0.04)
+                .font(.geistMono(size * (isRound ? 0.42 : 0.62))).kerning(-size * 0.04)
                 .foregroundStyle(tone.letters)
                 .fixedSize()
-                .padding(.leading, size * 0.05)
-                .offset(y: size * 0.12)
+                .padding(.leading, isRound ? 0 : size * 0.05)
+                .offset(y: isRound ? 0 : size * 0.12)
         }
         .frame(width: size, height: size)
         .clipped()

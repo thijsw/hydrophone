@@ -8,7 +8,6 @@ import SwiftUI
 struct SearchResultsView: View {
     let query: String
     @Environment(LibraryModel.self) private var library
-    @Environment(Navigator.self) private var navigator
     @State private var results = LibraryModel.SearchResults()
     @State private var isSearching = false
 
@@ -23,11 +22,11 @@ struct SearchResultsView: View {
             } else {
                 VStack(spacing: 0) {
                     if !results.artists.isEmpty {
-                        artistsShelf
+                        artistsShelf.padding(.top, 16)
                         Divider()
                     }
                     if !results.albums.isEmpty {
-                        AlbumShelf(albums: results.albums)
+                        AlbumShelf(albums: results.albums).padding(.top, 16)
                         Divider()
                     }
                     if !results.songs.isEmpty {
@@ -62,16 +61,7 @@ struct SearchResultsView: View {
     /// the artist's albums (same destination as the Artists section).
     private var artistsShelf: some View {
         Shelf(title: "Artists") {
-            ForEach(results.artists) { artist in
-                Button { navigator.openArtist(artist) } label: {
-                    VStack(spacing: 6) {
-                        ArtworkView(coverArt: artist.coverArt, size: 64, cornerRadius: 32)
-                        Text(artist.name).font(.caption).lineLimit(1)
-                    }
-                    .frame(width: 90)
-                }
-                .buttonStyle(.plain)
-            }
+            ForEach(results.artists) { ArtistTile(artist: $0) }
         }
     }
 }

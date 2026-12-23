@@ -103,10 +103,8 @@ struct RootView: View {
         // their own modifier — inlining them here pushed body past what the
         // type-checker resolves in reasonable time.
         .modifier(CurrentTrackCommands(searchText: $searchText))
-        // Opening an artist from search leaves the search.
-        .onChange(of: navigator.pendingArtist) { _, artist in
-            if artist != nil { searchText = "" }
-        }
+        // Going elsewhere leaves the search; opening an album from it doesn't.
+        .onChange(of: navigator.root) { searchText = "" }
         .task {
             await connection.refresh()
         }

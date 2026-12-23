@@ -46,7 +46,11 @@ struct ArtworkView: View {
                     .resizable()
                     .aspectRatio(contentMode: .fill)
             } else if let title {
-                if isMissing { GlyphCover(title: title, size: size) } else { Rectangle().fill(.hover) }
+                if isMissing {
+                    GlyphCover(title: title, size: size, isRound: cornerRadius * 2 >= size)
+                } else {
+                    Rectangle().fill(.hover)
+                }
             } else {
                 RoundedRectangle(cornerRadius: cornerRadius)
                     .fill(.quaternary)

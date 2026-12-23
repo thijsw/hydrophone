@@ -36,47 +36,43 @@ final class AppModel {
         showCurrentAlbumRequests += 1
     }
 
-    /// Controls → Shuffle Library and the Songs header: play a big random
-    /// sample of the whole library. Subsonic has no all-songs endpoint, so
-    /// 500 random songs (~a full day of music) stands in — the server already
-    /// randomizes, so the batch plays as returned.
-    func shuffleLibrary() {
+    /// True while a mix is being assembled: the fetches take a moment.
+    private(set) var isPreparingMix = false
+
+    /// Fetch tracks and play them. One at a time, so an impatient second click
+    /// can't stack another mix on the first; an empty mix changes nothing.
+    /// `inOrder` switches shuffle off, for mixes whose order is the point.
+    private func playMix(inOrder: Bool = true, _ fetch: @escaping () async -> [Song]) {
         guard !isPreparingMix else { return }
         isPreparingMix = true
         Task {
             defer { isPreparingMix = false }
-            let batch = await library.randomBatch()
-            guard !batch.isEmpty else { return }
-            player.play(tracks: batch)
+            let tracks = await fetch()
+            guard !tracks.isEmpty else { return }
+            if inOrder { player.shuffle = false }
+            player.play(tracks: tracks)
         }
     }
 
-    /// True while a radio mix or album shuffle is being assembled (the
-    /// fetches take a beat — similar songs, then per-album tracks). Entry
-    /// points disable on it, and the methods below bail re-entrantly, so an
-    /// impatient second click can't stack a second station on the first.
-    private(set) var isPreparingMix = false
+    /// Controls → Shuffle Library: a big random sample of the whole library.
+    func shuffleLibrary() {
+        playMix(inOrder: false) { await self.library.randomBatch() }
+    }
 
     /// Start Radio from a song: the seed plays first, followed by the
     /// server's similar-songs mix (sonicSimilarity-backed on newer
     /// Navidrome). Falls back to the artist's mix when the song itself has
-    /// no similarity data. Shuffle is switched off — a station's order is
-    /// the point, and shuffling would bury the seed.
+    /// no similarity data.
     func startRadio(from song: Song) {
-        guard !isPreparingMix else { return }
-        isPreparingMix = true
-        Task {
-            defer { isPreparingMix = false }
-            var mix = await library.similarSongs(id: song.id)
+        playMix {
+            var mix = await self.library.similarSongs(id: song.id)
             if mix.isEmpty, let artistId = song.artistId {
-                mix = await library.similarSongs(id: artistId)
+                mix = await self.library.similarSongs(id: artistId)
             }
             if mix.isEmpty, let artistId = song.artistId {
-                mix = await artistShuffle(artistId: artistId)
+                mix = await self.artistShuffle(artistId: artistId)
             }
-            mix.removeAll { $0.id == song.id }
-            player.shuffle = false
-            player.play(tracks: [song] + mix)
+            return [song] + mix.filter { $0.id != song.id }
         }
     }
 
@@ -85,44 +81,36 @@ final class AppModel {
     /// tracks — so the button always plays something, even on servers
     /// without a metadata agent (e.g. the demo server).
     func startRadio(from artist: Artist) {
-        guard !isPreparingMix else { return }
-        isPreparingMix = true
-        Task {
-            defer { isPreparingMix = false }
-            var mix = await library.similarSongs(id: artist.id)
-            if mix.isEmpty { mix = await library.topSongs(artist: artist.name) }
-            if mix.isEmpty { mix = await artistShuffle(artistId: artist.id) }
-            guard !mix.isEmpty else { return }
-            player.shuffle = false
-            player.play(tracks: mix)
+        playMix {
+            var mix = await self.library.similarSongs(id: artist.id)
+            if mix.isEmpty { mix = await self.library.topSongs(artist: artist.name) }
+            if mix.isEmpty { mix = await self.artistShuffle(artistId: artist.id) }
+            return mix
         }
     }
 
-    /// Last-resort radio source: the artist's own tracks, shuffled (capped
-    /// at 10 albums to bound the fetch fan-out).
+    /// The artist's own tracks, shuffled (capped at 10 albums to bound the
+    /// number of requests).
     private func artistShuffle(artistId: String) async -> [Song] {
-        let albums = await library.albums(forArtist: artistId).shuffled().prefix(10)
-        var tracks: [Song] = []
-        for album in albums { tracks += await library.songs(forAlbum: album.id) }
-        return tracks.shuffled()
+        let albums = ((try? await library.albums(forArtist: artistId)) ?? []).shuffled().prefix(10)
+        return await library.songs(forAlbums: Array(albums)).shuffled()
+    }
+
+    /// Play albums front to back, or all their songs mixed. Capped to bound
+    /// the number of requests.
+    func play(albums: [Album], shuffled: Bool = false) {
+        let some = Array((shuffled ? albums.shuffled() : albums).prefix(30))
+        playMix {
+            let tracks = await self.library.songs(forAlbums: some)
+            return shuffled ? tracks.shuffled() : tracks
+        }
     }
 
     /// Controls → Shuffle Albums and the Albums-grid shuffle: whole albums
     /// back-to-back in random order (the gapless-friendly shuffle), honoring
-    /// the grid's genre/decade filter. Shuffle mode is switched off so the
-    /// albums play through intact.
+    /// the grid's genre/decade filter.
     func shuffleAlbums() {
-        guard !isPreparingMix else { return }
-        isPreparingMix = true
-        Task {
-            defer { isPreparingMix = false }
-            let albums = await library.randomAlbums()
-            var tracks: [Song] = []
-            for album in albums { tracks += await library.songs(forAlbum: album.id) }
-            guard !tracks.isEmpty else { return }
-            player.shuffle = false
-            player.play(tracks: tracks)
-        }
+        playMix { await self.library.songs(forAlbums: await self.library.randomAlbums()) }
     }
 
     // Services (not observed directly by views).

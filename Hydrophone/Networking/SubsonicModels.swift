@@ -104,6 +104,7 @@ struct Album: Identifiable, Codable, Sendable, Hashable {
     var genre: String?
     var genres: [GenreRef]?
     var starred: Date?
+    var playCount: Int?
     var song: [Song]?
     /// OpenSubsonic disc subtitles (TSST), present on getAlbum responses when
     /// the files are tagged. Feeds the disc headers on the album page.

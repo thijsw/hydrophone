@@ -62,12 +62,7 @@ struct AlbumDetailView: View {
             .accessibilityLabel("Show full-size artwork")
 
             VStack(alignment: .leading, spacing: 10) {
-                ViewThatFits(in: .horizontal) {
-                    Text(album.name).font(.geist(44, .medium)).kerning(-1.1).lineLimit(1)
-                    Text(album.name).font(.geist(28, .medium)).kerning(-0.5).lineLimit(3)
-                }
-                .foregroundStyle(.ink)
-                .textSelection(.enabled)
+                PageTitle(album.name)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 6) {
                         details
@@ -140,20 +135,15 @@ struct AlbumDetailView: View {
 
     private func moreAlbums() async -> [Album] {
         guard let artistId = album.artistId else { return [] }
-        return await library.albums(forArtist: artistId).filter { $0.id != album.id }
+        return ((try? await library.albums(forArtist: artistId)) ?? []).filter { $0.id != album.id }
     }
 
     private var moreByArtist: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("More by \(album.artist ?? "this artist")")
-                .font(.geist(18, .medium)).kerning(-0.2).foregroundStyle(.ink)
-            AlignedAdaptiveGrid(tileMinimum: 132, spacing: 20) {
+            SectionTitle("More by \(album.artist ?? "this artist")")
+            AlignedAdaptiveGrid(tileMinimum: 132, spacing: 20) { _ in
                 ForEach(otherAlbums) { other in
-                    Button { navigator.openAlbum(other) } label: {
-                        AlbumGridCell(coverArt: other.coverArt, cacheKey: other.artworkKey,
-                                      title: other.name, subtitle: other.year.map(String.init))
-                    }
-                    .buttonStyle(.plain)
+                    AlbumTile(album: other, subtitle: other.year.map(String.init))
                 }
             }
         }
