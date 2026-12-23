@@ -2,11 +2,7 @@
 
 # Hydrophone
 
-**A native macOS music player for your own OpenSubsonic server.**
-
-The interaction design iTunes got right — a dense sortable track list, a
-column browser, Up Next, fast search — rebuilt as a modern, restrained
-Mac app. Streaming-only, audiophile-grade playback, no Electron in sight.
+**A macOS music player for OpenSubsonic and Navidrome servers.**
 
 ![Platform](https://img.shields.io/badge/platform-macOS%2014%2B-blue)
 ![Swift](https://img.shields.io/badge/Swift-6.2-orange)
@@ -16,40 +12,56 @@ Mac app. Streaming-only, audiophile-grade playback, no Electron in sight.
 
 **[Website](https://hydrophone.app/)** · **[Latest release](https://github.com/thijsw/hydrophone/releases/latest)**
 
-![Hydrophone playing Meridian by Ada Lark — track table, quality badges and Now Playing panel with Up Next](site/assets/app-window.png)
+![Hydrophone showing a playlist, with the current song and what plays next beside it](site/assets/app-window.png)
 
 </div>
 
 ---
 
-Hydrophone connects to a self-hosted [OpenSubsonic](https://opensubsonic.netlify.app/)
-library ([Navidrome](https://www.navidrome.org/) is the reference server).
-It's for people who run their own music server and want a real Mac app —
-keyboard-friendly, low-footprint, native — instead of a browser tab.
+Hydrophone streams music from a self-hosted
+[OpenSubsonic](https://opensubsonic.netlify.app/) server. It is developed
+against [Navidrome](https://www.navidrome.org/).
 
 ## Features
 
-- True gapless playback; streaming decode of FLAC, ALAC, MP3, AAC, WAV,
-  AIFF — with automatic server-transcode fallback for anything else
-- Hardware sample-rate matching (on by default) — your DAC runs at each
-  track's native rate
-- ReplayGain volume normalization (track/album) with peak protection
-- Output-device picker incl. AirPlay routes; USB-DAC unplug/replug recovery
-- Dense sortable track table, column browser (Genre → Artist → Album),
-  global search, quality badges with lossless-first sorting
-- Home page shelves; artist pages with bio and similar artists
-- Start Radio from any song or artist (server similarity, with fallbacks)
-- Shuffle Library (500-song mix) and Shuffle Albums (whole albums,
-  filter-aware); album grid filters by genre/decade
-- Server playlists with full round-trip editing; favorites everywhere
-- Scrobbling; trigger a server library scan from the app
-- Queue-first Now Playing panel — the artwork hero collapses to a compact
-  strip so Up Next gets the full height; queue saved server-side with the
-  playhead — survives relaunches, resumable from other clients
-- Menu-bar player, media keys, Control Center widget, iTunes-style LCD
-- Light/Dark, keyboard-first, VoiceOver, state restoration; sandboxed with
-  a single (network) entitlement
-- One-click demo server to try it without a server of your own
+**Playback**
+
+- Gapless playback of FLAC, ALAC, MP3, AAC, WAV and AIFF; the server
+  transcodes other formats
+- Optional transcoding to Opus, AAC or MP3 with a maximum bitrate
+- Switches the output device to each file's sample rate, if the device
+  supports it (can be turned off)
+- ReplayGain per track or album, with clipping protection
+- Output device selection, including AirPlay; returns to a USB DAC when it is
+  reconnected
+
+**Library**
+
+- Home: recently played, recently added and most played
+- Songs: the whole library in one sortable list, with filters for genre, artist
+  and album
+- Albums, with filters for genre and decade; artist pages with top songs,
+  biography and similar artists
+- Quick Search (⌘K): find, play, queue or open albums, songs, artists and
+  playlists, and run commands; ⌘F opens the search page
+- Playlists: create, rename, reorder and delete, saved on the server
+- Stars for songs and albums
+- Radio from a song or artist, Shuffle Library and Shuffle Albums
+
+**Queue and controls**
+
+- Queue panel with the start time of each song; reorder it or save it as a
+  playlist
+- The queue and position are saved on the server and restored on launch
+- Mini player (⇧⌘M), menu bar player, media keys and Control Center
+- Scrobbling through the server (can be turned off)
+
+**System**
+
+- Light and dark appearance, keyboard shortcuts, VoiceOver
+- Sandboxed, with network access as the only entitlement
+- Password or API key sign-in, stored in the Keychain
+- Demo server button for trying the app without a server
 
 ## Requirements
 
@@ -58,12 +70,12 @@ keyboard-friendly, low-footprint, native — instead of a browser tab.
 
 ## Status
 
-Actively developed — see the
-[changelog](https://hydrophone.app/#changelog) for what's new.
-Also available on the
-[Mac App Store](https://apps.apple.com/app/id6795956982). Deliberately out
-of scope for v1: offline downloads, smart playlists, multi-server
-profiles, tag editing.
+In active development. Changes are listed in the
+[changelog](https://hydrophone.app/#changelog). Also available on the
+[Mac App Store](https://apps.apple.com/app/id6795956982).
+
+Not planned: offline downloads, smart playlists, multiple servers, tag
+editing.
 
 ## For developers
 
@@ -88,9 +100,3 @@ the [website](https://hydrophone.app/) redeploys itself from
 ## License
 
 [MIT](LICENSE)
-
----
-
-<div align="center">
-<sub>Built for people who miss iTunes 12.6 — the patterns, not the chrome.</sub>
-</div>
