@@ -45,8 +45,7 @@ struct HydrophoneApp: App {
                 .environment(app.connection)
         }
 
-        // Water waves echo the app icon's under-the-surface glyph.
-        MenuBarExtra("Hydrophone", systemImage: "water.waves") {
+        MenuBarExtra("Hydrophone", image: "MenuBarIcon") {
             MenuBarPanel()
                 .environment(app)
                 .environment(app.player)

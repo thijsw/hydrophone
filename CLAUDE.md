@@ -98,4 +98,5 @@ swiftlint   # config in .swiftlint.yml; must pass clean
   (app ID 6795956982).
 - App Store screenshots must show only artwork we have rights to (an earlier
   set was rejected). Review notes use the Navidrome demo server.
-- Icon master: `docs/assets/AppIcon.svg`. Keep the PNG corners transparent.
+- Icon masters: `docs/assets/AppIcon.svg`, and `AppIcon-small.svg` for 64 px and
+  below. Keep the PNG corners transparent.
