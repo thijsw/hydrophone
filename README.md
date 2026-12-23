@@ -12,7 +12,7 @@
 
 **[Website](https://hydrophone.app/)** · **[Latest release](https://github.com/thijsw/hydrophone/releases/latest)**
 
-![Hydrophone showing a playlist, with the current song and what plays next beside it](site/assets/app-window.png)
+![Hydrophone playing an album, with the queue and the time each song starts beside it](site/assets/app-window.png)
 
 </div>
 
