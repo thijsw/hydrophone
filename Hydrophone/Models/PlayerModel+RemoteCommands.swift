@@ -6,11 +6,11 @@ extension PlayerModel {
     func wireRemoteCommands() {
         guard let nowPlaying else { return }
         nowPlaying.onPlay = { [weak self] in
-            guard let self, self.state != .playing else { return }
+            guard let self, !self.isPlaying else { return }
             self.togglePlayPause()
         }
         nowPlaying.onPause = { [weak self] in
-            guard let self, self.state == .playing else { return }
+            guard let self, self.isPlaying else { return }
             self.togglePlayPause()
         }
         nowPlaying.onTogglePlayPause = { [weak self] in self?.togglePlayPause() }

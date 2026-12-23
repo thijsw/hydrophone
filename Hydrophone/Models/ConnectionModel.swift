@@ -31,6 +31,10 @@ final class ConnectionModel {
     var transcodeFormat: String
     var transcodeMaxBitRate: Int
 
+    /// Called when the saved account changes (another server or user, or
+    /// disconnected), before the new state is published.
+    @ObservationIgnored var onAccountChange: (() -> Void)?
+
     private let client: SubsonicClient
     private let credentials: CredentialStore
 
@@ -92,10 +96,12 @@ final class ConnectionModel {
     func saveAndConnect() async {
         guard let (candidate, info) = await verifyForm() else { return }
         do {
+            let previous = credentials.load()
             try credentials.save(candidate)
             persistTranscodePrefs()
             // Re-scope the artwork cache to the (possibly new) server.
             ArtworkCache.shared.setServer(baseURL: candidate.baseURL)
+            if previous?.isSameAccount(as: candidate) != true { onAccountChange?() }
             state = .connected(info)
         } catch {
             state = .failed(error.localizedDescription)
@@ -133,6 +139,7 @@ final class ConnectionModel {
     func disconnect() {
         try? credentials.clear()
         ArtworkCache.shared.setServer(baseURL: nil)
+        onAccountChange?()
         state = .unconfigured
     }
 

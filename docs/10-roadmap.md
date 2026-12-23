@@ -62,8 +62,8 @@ playback first (M3).
 - **Spike:** streaming **gapless** + pre-buffering on the committed Option A
   progressive-decode pipeline (the planned dual player nodes resolved to a
   single node + canonical timeline format — `03`); also harden Option A's
-  known rough edges (seek accuracy done; magic cookie documented as a
-  limitation). Meet the M4 spike checklist.
+  known rough edges (seek accuracy done; magic cookies handled since
+  2026-12-23). Meet the M4 spike checklist.
 - Up Next / queue (reorder, remove, play-from-here) — `04`.
 - Column browser (Genre → Artist → Album) — `04`.
 - **Exit:** gapless verified on a gapless album; sample-rate change handled;

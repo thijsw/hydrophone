@@ -145,6 +145,7 @@ struct RootView: View {
         // (Clearing the query keeps it — "Show Album in Library" clears any
         // active search while opening the current track's album.)
         .onChange(of: selectionRaw) { navigator.album = nil }
+        .onChange(of: library.epoch) { navigator.album = nil }
         .onChange(of: searchText) { _, query in
             if !query.isEmpty { navigator.album = nil }
         }
@@ -165,7 +166,8 @@ struct RootView: View {
         // Drive section loading here rather than from each detail view's own
         // `.task`: the detail root view didn't reliably run its `.task` on
         // initial launch, which left the first screen blank.
-        .task(id: selectionRaw) {
+        // Also on a library reset, i.e. after connecting to another server.
+        .task(id: "\(library.epoch)-\(selectionRaw)") {
             await load(selection)
         }
     }

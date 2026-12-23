@@ -189,3 +189,11 @@ picker (`mp3`/`opus`/`aac`) and a max bitrate. `PlaybackService` asks
 `SubsonicClient` for the stream URL with the appropriate params. Document that
 transcoding shifts CPU to the server and can affect gapless (re-encoded
 boundaries) — note for the `03` spike.
+
+## Credentials and HTTP caching
+
+Subsonic puts the login in every request URL, and `URLSession`'s default
+configuration records URLs in a plain-text `Cache.db`. All server traffic
+therefore uses `URLSession.uncached` / `URLSessionConfiguration.uncached`;
+never `.shared` or `.default`. `URLCache.removeLegacyStore()` deletes what
+versions through 0.6.2 left behind.

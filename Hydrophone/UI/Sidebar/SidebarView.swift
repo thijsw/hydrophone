@@ -62,7 +62,7 @@ struct SidebarView: View {
         .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
         // Drop the automatic sidebar-toggle (we want the sidebar always visible).
         .toolbar(removing: .sidebarToggle)
-        .task {
+        .task(id: library.epoch) {
             await library.loadPlaylistsIfNeeded()
         }
         // File → New Playlist (⌘N) routes here via AppModel.

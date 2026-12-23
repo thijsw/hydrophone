@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Hydrophone: native macOS (15+) music player for OpenSubsonic/Navidrome servers.
+Hydrophone: native macOS (14+) music player for OpenSubsonic/Navidrome servers.
 Swift 6 (strict concurrency), SwiftUI + AppKit track table, streaming-only.
 
 ## Build / test

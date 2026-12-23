@@ -17,6 +17,13 @@ final class NowPlayingCenter {
     var onSeek: ((TimeInterval) -> Void)?
 
     private let infoCenter = MPNowPlayingInfoCenter.default()
+    /// What the system was last told, and when. It extrapolates elapsed time
+    /// from the rate by itself, so only deviations are worth publishing.
+    private struct Published {
+        let position, duration: TimeInterval, state: PlaybackState
+        var date = Date.now
+    }
+    private var published: Published?
 
     init() {
         configureCommands()
@@ -77,20 +84,37 @@ final class NowPlayingCenter {
         info[MPNowPlayingInfoPropertyPlaybackRate] = state == .playing ? 1.0 : 0.0
         infoCenter.nowPlayingInfo = info
         infoCenter.playbackState = mpPlaybackState(state)
+        published = Published(position: position, duration: duration, state: state)
     }
 
-    /// Update only the elapsed time / rate (cheap, called on the position tick).
+    /// Whether the system's own extrapolation no longer matches.
+    private func needsUpdate(position: TimeInterval, duration: TimeInterval, state: PlaybackState) -> Bool {
+        guard let published, published.duration == duration, published.state == state else { return true }
+        let elapsed = state == .playing ? Date.now.timeIntervalSince(published.date) : 0
+        return abs(published.position + elapsed - position) > 1
+    }
+
+    /// Correct the elapsed time if it drifted. Called ~5×/s on the position
+    /// tick, but almost never has to cross into the system's media daemon.
     func updateProgress(position: TimeInterval, duration: TimeInterval, state: PlaybackState) {
-        guard var info = infoCenter.nowPlayingInfo else { return }
+        guard needsUpdate(position: position, duration: duration, state: state),
+              var info = infoCenter.nowPlayingInfo else { return }
         info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = position
         info[MPMediaItemPropertyPlaybackDuration] = duration
         info[MPNowPlayingInfoPropertyPlaybackRate] = state == .playing ? 1.0 : 0.0
         infoCenter.nowPlayingInfo = info
         infoCenter.playbackState = mpPlaybackState(state)
+        published = Published(position: position, duration: duration, state: state)
     }
 
     func updateArtwork(_ image: NSImage?) {
-        guard let image, var info = infoCenter.nowPlayingInfo else { return }
+        guard var info = infoCenter.nowPlayingInfo else { return }
+        guard let image else {
+            // Don't leave the previous track's cover up.
+            info[MPMediaItemPropertyArtwork] = nil
+            infoCenter.nowPlayingInfo = info
+            return
+        }
         // MediaPlayer invokes this request handler on a background queue, so it
         // must not inherit this @MainActor isolation — otherwise the Swift
         // runtime's executor check traps (SIGTRAP) when it runs off-main. @Sendable

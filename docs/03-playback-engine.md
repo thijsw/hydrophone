@@ -104,25 +104,44 @@ forensics): the converter tail is flushed at end-of-stream (`flushDecoder`);
 linear-PCM sources (WAV/AIFF) are wrapped in `AVAudioPCMBuffer` (an
 `AVAudioCompressedBuffer` is invalid for PCM and decoded to garbage);
 per-batch decoder outputs are **consolidated into ~1-second buffers** so a
-burst of tiny `scheduleBuffer` calls can't starve the audio IO thread. Known
-limitation: magic-cookie formats (AAC/ALAC-in-MP4) — `AVAudioConverter` has
-no cookie API; ADTS/MP3/FLAC/WAV/AIFF are fine. Since 2026-07-08 the source
-**refuses these cleanly at format discovery** (no garbage audio; the transfer
-stops) and a "Can't Play Track" alert points the user at server transcoding;
-a stream that ends without any decodable format gets the same treatment.
-Unit-tested against a real AVAudioFile-encoded `.m4a`.
+burst of tiny `scheduleBuffer` calls can't starve the audio IO thread.
+
+**Compressed formats decode through `PacketDecoder`** (the C `AudioConverter`),
+not `AVAudioConverter`: the latter rejects every ALAC packet with `'!dat'`,
+cookie or not, and is sample-identical for the rest. With the container's
+magic cookie passed along, AAC and ALAC in M4A stream natively (ALAC
+bit-exact, 24/96 included). Until 2026-12-23 they were refused, on the wrong
+belief that no cookie API existed, and fell back to an MP3 transcode.
+
+**Every track yields exactly its own audio** (`StreamingFormatTests`):
+- *FLAC's last frame:* the parser finds a frame's end by the next one's sync
+  code, so it never delivers the last (up to ~100 ms). `FlacFrameTail`
+  recovers it from the leftover bytes, checked by its CRC.
+- *Encoder padding:* MP3 (LAME header) and AAC (packet table) declare the
+  silence they add; it's trimmed. If a file runs well past its declared
+  length (joined MP3s), the declaration is ignored.
+
+**Fallbacks happen in place**, per span: formats Core Audio can't stream (Ogg,
+M4As with their index at the end) retry once as a server transcode, also
+mid-queue; broken transfers resume where they left off (three attempts within
+the read-ahead). A track that still fails is skipped; three in a row, or a dead
+server, play out the buffer and stop.
 
 ## Gapless pre-buffering ✅ (pull model)
 
 - When track N finishes **decoding** (well ahead of the play head — decode
   runs faster than real time, bounded by the read-ahead throttle below),
-  `PlaybackService` emits `.wantNext(afterIndex:)`.
+  `PlaybackService` emits `.wantNext(after:)`.
 - `PlayerModel` answers with `enqueueNext(...)` (or `enqueueNoMore()`); the
   successor's decode starts and its buffers are appended to the same node's
   timeline — no gap, no node swap.
 - Each track occupies a **span** of the node's sample timeline; crossing a
-  span boundary emits `.trackChanged(index)`. Queue edits after hand-off are
-  reconciled through `PlayerModel`'s `spanPositions` map.
+  span boundary emits `.trackChanged(token:)`.
+- The node can't unschedule, so a follower's buffers are **held** until ~5 s
+  before the boundary. When a queue edit changes the successor,
+  `PlayerModel` (via `HandoffLedger`) sends `invalidateNext()` and the engine
+  asks again. In the last 5 s it's too late: the model hard-starts the right
+  track at the boundary.
 - **Bounded read-ahead:** decoded audio stays between ~8 s and ~15 s ahead of
   the playhead — beyond that the URLSession transfer is suspended and decoding
   pauses until playback drains (bounds memory, smooths scheduling). The
@@ -186,6 +205,8 @@ stream (a hard restart on the same path as manual skip):
 
 ## Power management ✅
 
+- **Pause the engine, not just the node:** a running engine keeps device IO
+  going, and coreaudiod blocks idle sleep for it. Same at end of queue.
 - Wrap active playback in
   `ProcessInfo.processInfo.beginActivity(options: [.userInitiated,
   .idleSystemSleepDisabled], reason: "Playing audio")` and end the activity on
@@ -203,14 +224,14 @@ stream (a hard restart on the same path as manual skip):
 ## Interface to the rest of the app
 
 `PlaybackService` (actor) exposes async intent —
-`play(songId:suffix:duration:index:from:)` (hard start / seek),
+`play(songId:suffix:duration:token:from:)` (hard start / seek),
 `enqueueNext(...)`/`enqueueNoMore()` (gapless pull replies), `pause()`,
 `resume()`, `stop()`, `seek(to:)`, `setOutputDevice(uid:)`, `setVolume(_:)` —
 and emits an `AsyncStream<PlaybackEvent>` (`.stateChanged`, `.position`,
 `.trackChanged`, `.wantNext`, `.ended`, `.failed`) that `PlayerModel` consumes
 on the main actor and re-publishes for the UI and `NowPlayingCenter`.
-`.failed` carries a user-facing message (undecodable stream, cookie-dependent
-container, server death mid-track); it lands in `PlayerModel.lastError` and
+`.failed` carries a user-facing message (undecodable stream, server death
+mid-track) and says nothing about transport state; it lands in `PlayerModel.lastError` and
 `RootView` presents it as a dismissable "Can't Play Track" alert.
 
 ## Spike checklist (M4 exit criteria)

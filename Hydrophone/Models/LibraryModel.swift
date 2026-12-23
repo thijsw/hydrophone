@@ -20,6 +20,9 @@ final class LibraryModel {
     private(set) var albumsState: Load<Void> = .idle
     private var albumOffset = 0
     private var albumsExhausted = false
+    /// Identifies the current listing, so a page requested for a previous
+    /// sort, filter or server can't land in this one.
+    private var albumRequest = 0
     var albumSortType = "alphabeticalByName"
     private(set) var albumFilter: AlbumFilter = .none
 
@@ -70,7 +73,16 @@ final class LibraryModel {
         self.client = client
     }
 
+    /// Bumped by `reset()`, so views know to load again.
+    private(set) var epoch = 0
+
+    /// Forget everything: the app moved to another server or account.
     func reset() {
+        epoch += 1
+        albumRequest += 1
+        songs = []
+        songsState = .idle
+        playlists = []
         albums = []
         albumOffset = 0
         albumsExhausted = false
@@ -105,17 +117,26 @@ final class LibraryModel {
     func loadMoreAlbums() async {
         guard !albumsExhausted else { return }
         if case .loading = albumsState { return }
-        await load("album", into: \.albumsState) { () async throws(SubsonicError) in
+        let request = albumRequest
+        albumsState = .loading
+        do {
             let page = try await client.list(albumPageEndpoint(), of: Album.self)
+            guard request == albumRequest else { return }
             albums.append(contentsOf: page)
             albumOffset += page.count
             albumsExhausted = page.count < Self.pageSize
+            albumsState = .loaded(())
+        } catch {
+            guard request == albumRequest else { return }
+            albumsState = .failed(error.userMessage)
+            Self.log.error("album load failed: \(error.userMessage)")
         }
     }
 
     /// Owns the `.loading → .loaded/.failed` transition shared by the stateful
     /// loads; `label` names the load in the failure log. Loads whose failure
-    /// semantics differ (genres keep `[]`, starred keeps stale data) stay out.
+    /// semantics differ (albums can be superseded mid-flight, genres keep `[]`,
+    /// starred keeps stale data) stay out.
     private func load(_ label: String,
                       into state: ReferenceWritableKeyPath<LibraryModel, Load<Void>>,
                       _ work: () async throws(SubsonicError) -> Void) async {
@@ -130,8 +151,9 @@ final class LibraryModel {
     }
 
     /// Best-effort list fetch: failures resolve to `[]` (views show their
-    /// empty states instead of an error).
-    private func fetchList<Element: SubsonicListElement>(_ endpoint: Endpoint) async -> [Element] {
+    /// empty states instead of an error). Internal: also used by
+    /// LibraryModel+Browsing.
+    func fetchList<Element: SubsonicListElement>(_ endpoint: Endpoint) async -> [Element] {
         (try? await client.list(endpoint, of: Element.self)) ?? []
     }
 
@@ -164,6 +186,7 @@ final class LibraryModel {
     }
 
     private func reloadAlbums() async {
+        albumRequest += 1
         albums = []
         albumOffset = 0
         albumsExhausted = false
@@ -333,66 +356,6 @@ final class LibraryModel {
     func mutate(_ endpoint: Endpoint, thenReload reload: () async -> Void) async {
         _ = try? await client.sendStatus(endpoint)
         await reload()
-    }
-
-    // MARK: - Album detail
-
-    func songs(forAlbum id: String) async -> [Song] {
-        (try? await client.object(.album(id: id), as: Album.self))?.song ?? []
-    }
-
-    /// The full album record for an id — used by "Go to Album" from a track,
-    /// where only the song's `albumId` is at hand.
-    func album(id: String) async -> Album? {
-        try? await client.object(.album(id: id), as: Album.self)
-    }
-
-    func albums(forArtist id: String) async -> [Album] {
-        (try? await client.object(.artist(id: id), as: Artist.self))?.album ?? []
-    }
-
-    func songs(forGenre genre: String) async -> [Song] {
-        await fetchList(.songsByGenre(genre, count: Self.pageSize, offset: 0))
-    }
-
-}
-
-// MARK: - Discovery (artist info, radio mixes, album shuffle)
-
-extension LibraryModel {
-    /// Bio + similar artists for the artist page. Best-effort: nil simply
-    /// hides the extras (servers without a metadata agent return little).
-    func artistInfo(id: String) async -> ArtistInfo? {
-        try? await client.object(.artistInfo2(id: id, count: 12), as: ArtistInfo.self)
-    }
-
-    /// Similar-song mix seeding Start Radio. `id` may be a song or artist id.
-    func similarSongs(id: String, count: Int = 50) async -> [Song] {
-        await fetchList(.similarSongs2(id: id, count: count))
-    }
-
-    /// Radio fallback for servers with no similarity data for an artist.
-    func topSongs(artist name: String, count: Int = 50) async -> [Song] {
-        await fetchList(.topSongs(artist: name, count: count))
-    }
-
-    /// Random whole albums for Shuffle Albums, honoring the active grid
-    /// filter. Without one the server randomizes; genre/year are list types
-    /// with no random order, so sample a large filtered page client-side.
-    func randomAlbums(count: Int = 12) async -> [Album] {
-        let endpoint: Endpoint
-        switch albumFilter {
-        case .none:
-            endpoint = .albumList2(type: "random", size: count, offset: 0)
-        case let .genre(name):
-            endpoint = .albumList2(type: "byGenre", size: 200, offset: 0, genre: name)
-        case let .years(from, through):
-            endpoint = .albumList2(type: "byYear", size: 200, offset: 0,
-                                   fromYear: from, toYear: through)
-        }
-        let albums: [Album] = await fetchList(endpoint)
-        if case .none = albumFilter { return albums }
-        return Array(albums.shuffled().prefix(count))
     }
 }
 

@@ -152,6 +152,14 @@ final class AppModel {
                 positionMs: snapshot.positionMs))
         })
 
+        if credentials is KeychainCredentialStore { URLCache.removeLegacyStore() }
+
+        // Another server or account: nothing loaded or queued exists there.
+        connection.onAccountChange = { [library, player] in
+            player.clearAll()
+            library.reset()
+        }
+
         // Give the shared artwork cache access to the authenticated client, and
         // scope it to the current server so artwork never mixes across servers.
         ArtworkCache.shared.clientBox = ClientBox(client)
@@ -176,6 +184,9 @@ final class AppModel {
     private static func makeCredentialStore() -> CredentialStore {
         #if DEBUG
         let env = ProcessInfo.processInfo.environment
+        // The app doubles as the unit tests' host: keep it off the user's real
+        // server (and Keychain), so the suite is hermetic.
+        if env["XCTestConfigurationFilePath"] != nil { return InMemoryCredentialStore() }
         // Fresh-start variant: empty in-memory store, so a demo recording can
         // walk the real onboarding/connect flow against a throwaway server.
         if env["HYDROPHONE_SCREENSHOT_FRESH"] == "1" {

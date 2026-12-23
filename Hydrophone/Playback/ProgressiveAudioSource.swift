@@ -2,13 +2,6 @@
 import AudioToolbox
 import os
 
-/// Option A streaming decoder: parses incoming compressed bytes with Audio File
-/// Stream Services and converts packets to PCM with `AVAudioConverter`, emitting
-/// `AVAudioPCMBuffer`s as they're produced. See docs/03-playback-engine.md.
-///
-/// Used only from within the `PlaybackService` actor: `parse(_:)`/`finish()` are
-/// called on the actor, and the AudioFileStream C callbacks fire synchronously
-/// inside `parse`, so all mutable state is touched on a single executor.
 /// One-shot flag for `AVAudioConverter` input blocks. The block type is
 /// `@Sendable` in the SDK, but `convert(to:error:withInputFrom:)` invokes it
 /// synchronously on the calling thread, so unchecked access is safe.
@@ -16,12 +9,18 @@ private final class InputFlag: @unchecked Sendable {
     var raised = false
 }
 
+/// Option A streaming decoder: parses incoming compressed bytes with Audio File
+/// Stream Services and converts packets to PCM, emitting `AVAudioPCMBuffer`s as
+/// they're produced. See docs/03-playback-engine.md.
+///
+/// Used only from within the `PlaybackService` actor: `parse(_:)`/`finish()` are
+/// called on the actor, and the AudioFileStream C callbacks fire synchronously
+/// inside `parse`, so all mutable state is touched on a single executor.
 final class ProgressiveAudioSource: AudioStreamSource {
     let buffers: AsyncStream<SendablePCMBuffer>
     private let continuation: AsyncStream<SendablePCMBuffer>.Continuation
 
     private var streamID: AudioFileStreamID?
-    private var sourceFormat: AVAudioFormat?
     /// Format this track decodes to — the timeline's format, so a single player
     /// node can play tracks back-to-back gaplessly. When `chooseOutput` is set
     /// (rate matching, timeline starts only) it is re-chosen from the source's
@@ -30,26 +29,35 @@ final class ProgressiveAudioSource: AudioStreamSource {
     /// Picks the output format from the discovered source format (nil = keep
     /// the fixed `outputFormat`).
     private let chooseOutput: (@Sendable (AVAudioFormat) -> AVAudioFormat)?
-    private var converter: AVAudioConverter?
+
+    /// How packets become PCM; nil until the stream's format is known.
+    private enum Decoder {
+        case compressed(PacketDecoder)
+        case linearPCM(AVAudioConverter, source: AVAudioFormat)
+    }
+    private var decoder: Decoder?
 
     private static let log = Logger(subsystem: "app.hydrophone", category: "decode")
-    private var decodedFrames: AVAudioFramePosition = 0
-    private var inputFrames: AVAudioFramePosition = 0
 
     /// Set when the stream turns out to be undecodable — a user-facing message
-    /// (why + what to do). `AVAudioConverter` has no magic-cookie API, so
-    /// cookie-dependent containers (AAC/ALAC in MP4/M4A) would decode to
-    /// garbage; they're refused at format discovery instead. Checked by
-    /// `PlaybackService` to stop the transfer and surface the failure.
+    /// (why + what to do). Checked by `PlaybackService` to stop the transfer
+    /// and retry via server transcoding.
     private(set) var failureMessage: String?
 
-    /// Seconds of decoded output to discard from the start. Used to seek on
+    /// Seconds of audio to discard from the start. Used to seek on
     /// non-transcoded streams (the server can't offset the original file), by
     /// decoding from 0 and dropping everything before the seek point. Kept in
     /// seconds because the output rate may not be known until discovery.
     private let skipSeconds: TimeInterval
-    /// Frame form of `skipSeconds`, fixed at format discovery.
-    private var skipFrames: AVAudioFramePosition = 0
+    /// The part of the decoded timeline to play, in output frames: from the
+    /// seek point (past any encoder priming) to where the encoder's padding
+    /// starts. Fixed at format discovery; no end when the file doesn't say.
+    private var audibleStart: AVAudioFramePosition = 0
+    private var audibleEnd: AVAudioFramePosition?
+    /// Decoded audio beyond `audibleEnd`, withheld until it's clear the
+    /// file's own frame count is honest (see `withhold`).
+    private var withheld: [AVAudioPCMBuffer] = []
+    private var withheldLimit: AVAudioFramePosition = 0
     private var producedFrames: AVAudioFramePosition = 0
     /// Total frames yielded into `buffers` so far. Updated synchronously by
     /// `parse(_:)`, so the read-ahead throttle can count decoded audio that
@@ -63,16 +71,21 @@ final class ProgressiveAudioSource: AudioStreamSource {
     /// thread → a dropped cycle → an audible click. Fewer, larger buffers fix it.
     private let chunkTarget: AVAudioFrameCount = 44_100
     private var accum: AVAudioPCMBuffer?
+    /// Non-nil while the stream is, or may still turn out to be, FLAC.
+    private var flacTail: FlacFrameTail? = FlacFrameTail()
 
     init(outputFormat: AVAudioFormat, skipSeconds: TimeInterval = 0,
          chooseOutput: (@Sendable (AVAudioFormat) -> AVAudioFormat)? = nil) {
         self.outputFormat = outputFormat
         self.skipSeconds = skipSeconds
         self.chooseOutput = chooseOutput
-        self.skipFrames = AVAudioFramePosition(skipSeconds * outputFormat.sampleRate)
         let (stream, continuation) = AsyncStream.makeStream(of: SendablePCMBuffer.self)
         self.buffers = stream
         self.continuation = continuation
+    }
+
+    deinit {
+        if let streamID { AudioFileStreamClose(streamID) }
     }
 
     /// Open the parser. `fileTypeHint` may be 0 to let the parser auto-detect.
@@ -84,13 +97,18 @@ final class ProgressiveAudioSource: AudioStreamSource {
     }
 
     func parse(_ data: Data) {
-        guard let streamID else { return }
-        data.withUnsafeBytes { raw in
-            if let base = raw.baseAddress, !raw.isEmpty {
-                let status = AudioFileStreamParseBytes(streamID, UInt32(raw.count), base,
-                                                       AudioFileStreamParseFlags(rawValue: 0))
-                if status != noErr { Self.log.error("AudioFileStreamParseBytes failed: \(status)") }
-            }
+        guard let streamID, !data.isEmpty else { return }
+        flacTail?.append(data)
+        let status = data.withUnsafeBytes { raw in
+            AudioFileStreamParseBytes(streamID, UInt32(raw.count), raw.baseAddress,
+                                      AudioFileStreamParseFlags(rawValue: 0))
+        }
+        if status != noErr {
+            Self.log.error("AudioFileStreamParseBytes failed: \(status)")
+            // Failing before any format is known is final: an unsupported
+            // container, or an MP4 whose index sits after the audio. Don't
+            // download the rest just to find out again.
+            if decoder == nil { failureMessage = Self.unstreamable }
         }
         // Conversion happens HERE, after ParseBytes returned — constructing
         // AVFoundation buffers inside the packets callback silently corrupts
@@ -101,16 +119,19 @@ final class ProgressiveAudioSource: AudioStreamSource {
     }
 
     func finish() {
-        drainPendingPackets()
+        if let frame = flacTail?.finalFrame {
+            convert(PendingPackets(
+                bytes: frame,
+                descriptions: [.init(mStartOffset: 0, mVariableFramesInPacket: 0,
+                                     mDataByteSize: UInt32(frame.count))]))
+        }
         flushDecoder()
         flushAccum()
         // The whole stream came and went without a decodable format (a
         // container the parser can't stream, or corrupt data): report it
         // rather than ending in silent, unexplained non-playback.
-        if sourceFormat == nil, failureMessage == nil {
-            failureMessage = "This track's format can't be streamed directly. " + Self.transcodeHint
-        }
-        Self.log.debug("decode finished: inputFrames=\(self.inputFrames) decodedFrames=\(self.decodedFrames)")
+        if decoder == nil, failureMessage == nil { failureMessage = Self.unstreamable }
+        Self.log.debug("decode finished: produced=\(self.producedFrames) yielded=\(self.yieldedFrames)")
         continuation.finish()
         if let streamID {
             AudioFileStreamClose(streamID)
@@ -118,57 +139,69 @@ final class ProgressiveAudioSource: AudioStreamSource {
         }
     }
 
-    private static let transcodeHint =
-        "Turn on \"Transcode on the server\" in Settings → Playback to play it."
+    private static let unstreamable = "This track's format can't be streamed directly. "
+        + "Turn on \"Transcode on the server\" in Settings → Playback to play it."
 
     /// Drain any PCM the decoder/converter is still holding (codec latency) by
     /// running one final conversion with `.endOfStream`. Without this the tail of
     /// each track is silently dropped — audible as a clipped ending / a seam at
     /// gapless transitions.
     private func flushDecoder() {
-        guard let converter else { return }
-        guard let pcm = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: 16_384) else { return }
-        let ended = InputFlag()
-        var error: NSError?
-        let status = converter.convert(to: pcm, error: &error) { _, outStatus in
-            if ended.raised { outStatus.pointee = .noDataNow; return nil }
-            ended.raised = true
-            outStatus.pointee = .endOfStream
-            return nil
-        }
-        if (status == .haveData || status == .endOfStream || status == .inputRanDry) && pcm.frameLength > 0 {
-            produce(pcm)
+        switch decoder {
+        case let .compressed(decoder): decoder.flush(emit: produce)
+        case let .linearPCM(converter, _): convertPCM(nil, with: converter, capacity: 16_384)
+        case nil: break
         }
     }
 
-    // MARK: - Output (skip + consolidation)
+    // MARK: - Output (trim + consolidation)
 
-    /// Apply the seek skip, then consolidate. Buffers fully before the seek point
-    /// are dropped; the buffer straddling it is trimmed.
+    /// Pass on the audible part of a decoded buffer: nothing before the seek
+    /// point or inside the encoder's priming, nothing from its padding.
     private func produce(_ pcm: AVAudioPCMBuffer) {
-        guard let out = applySkip(pcm) else { return }
-        emitConsolidated(out)
+        let start = producedFrames
+        let end = start + AVAudioFramePosition(pcm.frameLength)
+        producedFrames = end
+        let audibleEnd = audibleEnd ?? end
+        if let audible = slice(pcm, at: start, from: max(start, audibleStart), to: min(end, audibleEnd)) {
+            emitConsolidated(audible)
+        }
+        if let excess = slice(pcm, at: start, from: max(start, audibleStart, audibleEnd), to: end) {
+            withhold(excess)
+        }
     }
 
-    private func applySkip(_ pcm: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
-        guard skipFrames > 0 else { return pcm }
-        let frames = AVAudioFramePosition(pcm.frameLength)
-        defer { producedFrames += frames }
-        if producedFrames >= skipFrames { return pcm }            // fully past the seek
-        if producedFrames + frames <= skipFrames { return nil }   // fully before the seek
-        // Straddles the seek point: keep the tail.
-        let drop = Int(skipFrames - producedFrames)
-        let keep = Int(pcm.frameLength) - drop
-        guard keep > 0,
-              let trimmed = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: AVAudioFrameCount(keep))
-        else { return nil }
-        trimmed.frameLength = AVAudioFrameCount(keep)
-        if let src = pcm.floatChannelData, let dst = trimmed.floatChannelData {
-            for channel in 0..<Int(outputFormat.channelCount) {
-                memcpy(dst[channel], src[channel] + drop, keep * MemoryLayout<Float>.size)
-            }
+    /// Encoder padding is dropped by simply never releasing it. But a file
+    /// that keeps going well past its declared length (concatenated MP3s keep
+    /// the first part's header) is lying about it — play it all.
+    private func withhold(_ pcm: AVAudioPCMBuffer) {
+        withheld.append(pcm)
+        guard withheld.reduce(0, { $0 + AVAudioFramePosition($1.frameLength) }) > withheldLimit else { return }
+        audibleEnd = nil
+        withheld.forEach(emitConsolidated)
+        withheld = []
+    }
+
+    /// The part of `pcm` (whose first frame sits at timeline position `origin`)
+    /// between two timeline positions; nil when empty.
+    private func slice(_ pcm: AVAudioPCMBuffer, at origin: AVAudioFramePosition,
+                       from lower: AVAudioFramePosition, to upper: AVAudioFramePosition) -> AVAudioPCMBuffer? {
+        guard lower < upper else { return nil }
+        let count = AVAudioFrameCount(upper - lower)
+        if count == pcm.frameLength { return pcm }
+        guard let part = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: count) else { return nil }
+        copyFrames(from: pcm, at: Int(lower - origin), count: Int(count), appendingTo: part)
+        return part
+    }
+
+    private func copyFrames(from source: AVAudioPCMBuffer, at offset: Int, count: Int,
+                            appendingTo target: AVAudioPCMBuffer) {
+        guard let src = source.floatChannelData, let dst = target.floatChannelData else { return }
+        let end = Int(target.frameLength)
+        for channel in 0..<Int(outputFormat.channelCount) {
+            memcpy(dst[channel] + end, src[channel] + offset, count * MemoryLayout<Float>.size)
         }
-        return trimmed
+        target.frameLength += AVAudioFrameCount(count)
     }
 
     /// Append small outputs into `accum`, yielding ~1s buffers. Buffers already at
@@ -179,20 +212,13 @@ final class ProgressiveAudioSource: AudioStreamSource {
             yieldBuffer(pcm)
             return
         }
-        if accum == nil || (accum!.frameCapacity - accum!.frameLength) < pcm.frameLength {
-            flushAccum()
+        if let pending = accum, pending.frameCapacity - pending.frameLength < pcm.frameLength { flushAccum() }
+        if accum == nil {
             accum = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: chunkTarget + pcm.frameLength)
-            accum?.frameLength = 0
         }
-        guard let dst = accum else { yieldBuffer(pcm); return }
-        let off = Int(dst.frameLength), frameCount = Int(pcm.frameLength)
-        if let src = pcm.floatChannelData, let dstData = dst.floatChannelData {
-            for channel in 0..<Int(outputFormat.channelCount) {
-                memcpy(dstData[channel] + off, src[channel], frameCount * MemoryLayout<Float>.size)
-            }
-            dst.frameLength += pcm.frameLength
-        }
-        if dst.frameLength >= chunkTarget { flushAccum() }
+        guard let pending = accum else { yieldBuffer(pcm); return }
+        copyFrames(from: pcm, at: 0, count: Int(pcm.frameLength), appendingTo: pending)
+        if pending.frameLength >= chunkTarget { flushAccum() }
     }
 
     private func flushAccum() {
@@ -205,180 +231,167 @@ final class ProgressiveAudioSource: AudioStreamSource {
         continuation.yield(SendablePCMBuffer(buffer: buffer))
     }
 
-    // MARK: - C callbacks (no captured context → convert to C function pointers)
-
-    private static let propertyProc: AudioFileStream_PropertyListenerProc = { clientData, _, propertyID, _ in
-        let source = Unmanaged<ProgressiveAudioSource>.fromOpaque(clientData).takeUnretainedValue()
-        source.handleProperty(propertyID)
-    }
-
-    private static let packetsProc: AudioFileStream_PacketsProc = { context, bytes, packets, data, descs in
-        let source = Unmanaged<ProgressiveAudioSource>.fromOpaque(context).takeUnretainedValue()
-        source.handlePackets(numberBytes: bytes, numberPackets: packets,
-                             inputData: data, packetDescriptions: descs)
-    }
-
-    private func handleProperty(_ propertyID: AudioFileStreamPropertyID) {
-        guard sourceFormat == nil, let streamID else { return }
-        guard propertyID == kAudioFileStreamProperty_DataFormat
-            || propertyID == kAudioFileStreamProperty_ReadyToProducePackets else { return }
-
-        var asbd = AudioStreamBasicDescription()
-        var size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
-        guard AudioFileStreamGetProperty(streamID, kAudioFileStreamProperty_DataFormat,
-                                         &size, &asbd) == noErr else { return }
-        guard let source = AVAudioFormat(streamDescription: &asbd) else { return }
-
-        // Compressed audio in an MP4/M4A container needs the file's magic
-        // cookie handed to the decoder, and `AVAudioConverter` has no cookie
-        // API — conversion would emit garbage (audible as loud static).
-        // Refuse cleanly: leave `sourceFormat`/`converter` nil so no packets
-        // convert, and say why. (ADTS/MP3/FLAC/WAV/AIFF are self-describing.)
-        var fileFormat: UInt32 = 0
-        var ffSize = UInt32(MemoryLayout<UInt32>.size)
-        AudioFileStreamGetProperty(streamID, kAudioFileStreamProperty_FileFormat, &ffSize, &fileFormat)
-        if [kAudioFileM4AType, kAudioFileMPEG4Type].contains(AudioFileTypeID(fileFormat)),
-           asbd.mFormatID != kAudioFormatLinearPCM {
-            failureMessage = "This track is compressed audio (AAC/ALAC) in an MP4 container, "
-                + "which can't be streamed directly yet. " + Self.transcodeHint
-            Self.log.error("refusing cookie-dependent container: format id \(asbd.mFormatID)")
-            return
-        }
-
-        sourceFormat = source
-        if let chooseOutput {
-            outputFormat = chooseOutput(source)
-            skipFrames = AVAudioFramePosition(skipSeconds * outputFormat.sampleRate)
-        }
-        converter = AVAudioConverter(from: source, to: outputFormat)
-        let isPCM = asbd.mFormatID == kAudioFormatLinearPCM
-        Self.log.debug("""
-        source format id=\(asbd.mFormatID) sr=\(asbd.mSampleRate) → \
-        out sr=\(self.outputFormat.sampleRate) pcm=\(isPCM) converter=\(self.converter != nil)
-        """)
-    }
-
     /// One packets-callback batch, copied verbatim (plain memory only — no
     /// AVFoundation objects may be constructed inside the callback).
     private struct PendingPackets {
         var bytes: Data
+        /// Empty for constant-size packets (linear PCM).
         var descriptions: [AudioStreamPacketDescription]
-        var packetCount: UInt32
     }
     private var pendingPackets: [PendingPackets] = []
-
 }
 
-// MARK: - Input building & conversion (outside the parser callbacks)
+// MARK: - Parser callbacks (no captured context → convert to C function pointers)
 
 private extension ProgressiveAudioSource {
-    /// Uncompressed source (e.g. WAV/AIFF): these "packets" are raw PCM frames
-    /// and must go in an AVAudioPCMBuffer. Wrapping linear PCM in an
-    /// AVAudioCompressedBuffer fails an internal assertion, leaving a broken
-    /// buffer that decodes to garbage — audible as crackle on those tracks.
-    private func makePCMInput(_ batch: PendingPackets,
-                              sourceFormat: AVAudioFormat) -> (buffer: AVAudioBuffer, estFrames: Double)? {
+    static let propertyProc: AudioFileStream_PropertyListenerProc = { clientData, _, propertyID, _ in
+        // Ready-to-produce arrives before the first packet, once every other
+        // property (format, cookie, packet table) has been parsed.
+        guard propertyID == kAudioFileStreamProperty_ReadyToProducePackets else { return }
+        Unmanaged<ProgressiveAudioSource>.fromOpaque(clientData).takeUnretainedValue().configureDecoder()
+    }
+
+    static let packetsProc: AudioFileStream_PacketsProc = { context, byteCount, packetCount, data, packets in
+        // Mid-ParseBytes: copy and get out.
+        guard packetCount > 0 else { return }
+        let source = Unmanaged<ProgressiveAudioSource>.fromOpaque(context).takeUnretainedValue()
+        source.pendingPackets.append(PendingPackets(
+            bytes: Data(bytes: data, count: Int(byteCount)),
+            descriptions: packets.map {
+                Array(UnsafeBufferPointer(start: $0, count: Int(packetCount)))
+            } ?? []))
+    }
+
+    func property<T>(_ id: AudioFileStreamPropertyID, _ initial: T) -> T? {
+        guard let streamID else { return nil }
+        var value = initial
+        var size = UInt32(MemoryLayout<T>.size)
+        let status = withUnsafeMutableBytes(of: &value) {
+            AudioFileStreamGetProperty(streamID, id, &size, $0.baseAddress!)
+        }
+        return status == noErr ? value : nil
+    }
+
+    func arrayProperty<T>(_ id: AudioFileStreamPropertyID, of _: T.Type) -> [T] {
+        var size: UInt32 = 0
+        guard let streamID,
+              AudioFileStreamGetPropertyInfo(streamID, id, &size, nil) == noErr, size > 0 else { return [] }
+        let capacity = Int(size) / MemoryLayout<T>.stride
+        return Array(unsafeUninitializedCapacity: capacity) { buffer, count in
+            let status = AudioFileStreamGetProperty(streamID, id, &size, buffer.baseAddress!)
+            count = status == noErr ? Int(size) / MemoryLayout<T>.stride : 0
+        }
+    }
+
+    func configureDecoder() {
+        guard decoder == nil,
+              let base = property(kAudioFileStreamProperty_DataFormat, AudioStreamBasicDescription()) else { return }
+        // HE-AAC lists its layers best first; the plain data format is only
+        // the half-rate core, which would play dull.
+        var asbd = arrayProperty(kAudioFileStreamProperty_FormatList, of: AudioFormatListItem.self)
+            .first?.mASBD ?? base
+        guard let source = AVAudioFormat(streamDescription: &asbd) else { return }
+        if asbd.mFormatID != kAudioFormatFLAC { flacTail = nil }
+        if let chooseOutput { outputFormat = chooseOutput(source) }
+
+        if asbd.mFormatID == kAudioFormatLinearPCM {
+            // Linear PCM goes through AVAudioPCMBuffers: its "packets" are raw
+            // frames, not something a decoder unpacks.
+            decoder = AVAudioConverter(from: source, to: outputFormat).map { .linearPCM($0, source: source) }
+        } else {
+            let cookie = Data(arrayProperty(kAudioFileStreamProperty_MagicCookieData, of: UInt8.self))
+            // FLAC's "cookie" is its stream header; the decoder doesn't want it.
+            let needsCookie = !cookie.isEmpty && asbd.mFormatID != kAudioFormatFLAC
+            decoder = PacketDecoder(from: asbd, cookie: needsCookie ? cookie : nil, to: outputFormat)
+                .map(Decoder.compressed)
+        }
+        if decoder == nil { failureMessage = Self.unstreamable }
+        setAudibleRange(sourceRate: base.mSampleRate)
+        Self.log.debug("""
+        source format id=\(asbd.mFormatID) sr=\(asbd.mSampleRate) → out sr=\(self.outputFormat.sampleRate) \
+        audible=\(self.audibleStart)..<\(self.audibleEnd ?? -1) decoder=\(self.decoder != nil)
+        """)
+    }
+
+    /// Lossy encoders add silence around the audio (priming before, padding
+    /// after) and record how much — MP3 in its LAME header, AAC in the MP4
+    /// packet table. Left in, it's a ~35–60 ms hole at every "gapless" seam.
+    func setAudibleRange(sourceRate: Double) {
+        audibleStart = AVAudioFramePosition(skipSeconds * outputFormat.sampleRate)
+        guard let table = property(kAudioFileStreamProperty_PacketTableInfo, AudioFilePacketTableInfo()),
+              table.mNumberValidFrames > 0, table.mPrimingFrames >= 0, table.mRemainderFrames >= 0 else { return }
+        func scaled(_ frames: Int64) -> AVAudioFramePosition {
+            AVAudioFramePosition((Double(frames) * outputFormat.sampleRate / sourceRate).rounded())
+        }
+        audibleStart += scaled(Int64(table.mPrimingFrames))
+        audibleEnd = scaled(Int64(table.mPrimingFrames) + table.mNumberValidFrames)
+        withheldLimit = scaled(Int64(table.mRemainderFrames) + 4_608)
+    }
+}
+
+// MARK: - Conversion (outside the parser callbacks)
+
+private extension ProgressiveAudioSource {
+    func drainPendingPackets() {
+        guard !pendingPackets.isEmpty else { return }
+        let batches = pendingPackets
+        pendingPackets.removeAll()
+        if let batch = batches.last, let packet = batch.descriptions.last {
+            let start = batch.bytes.startIndex + Int(packet.mStartOffset)
+            flacTail?.consume(through: batch.bytes.subdata(in: start..<start + Int(packet.mDataByteSize)))
+        }
+        batches.forEach(convert)
+    }
+
+    private func convert(_ batch: PendingPackets) {
+        switch decoder {
+        case let .compressed(decoder):
+            let status = decoder.decode(batch.bytes, packets: batch.descriptions, emit: produce)
+            if status != noErr { Self.log.error("decode error: \(status)") }
+        case let .linearPCM(converter, source):
+            guard let input = makePCMInput(batch, sourceFormat: source) else { return }
+            let ratio = outputFormat.sampleRate / source.sampleRate
+            convertPCM(input, with: converter,
+                       capacity: AVAudioFrameCount(Double(input.frameLength) * ratio) + 16_384)
+        case nil:
+            break
+        }
+    }
+
+    /// Uncompressed source (e.g. WAV/AIFF): raw PCM frames, copied into a
+    /// buffer of the source's own layout.
+    private func makePCMInput(_ batch: PendingPackets, sourceFormat: AVAudioFormat) -> AVAudioPCMBuffer? {
         let bytesPerFrame = Int(sourceFormat.streamDescription.pointee.mBytesPerFrame)
         guard bytesPerFrame > 0 else { return nil }
         let frames = AVAudioFrameCount(batch.bytes.count / bytesPerFrame)
         guard frames > 0,
-              let pcmIn = AVAudioPCMBuffer(pcmFormat: sourceFormat, frameCapacity: frames)
-        else { return nil }
-        pcmIn.frameLength = frames
+              let input = AVAudioPCMBuffer(pcmFormat: sourceFormat, frameCapacity: frames) else { return nil }
+        input.frameLength = frames
         batch.bytes.withUnsafeBytes { raw in
-            if let base = raw.baseAddress {
-                memcpy(pcmIn.mutableAudioBufferList.pointee.mBuffers.mData, base, raw.count)
-            }
+            guard let base = raw.baseAddress else { return }
+            memcpy(input.mutableAudioBufferList.pointee.mBuffers.mData, base, Int(frames) * bytesPerFrame)
         }
-        return (pcmIn, Double(frames))
+        return input
     }
 
-    /// Compressed source: wrap a batch of packets in a compressed buffer.
-    private func makeCompressedInput(_ batch: PendingPackets,
-                                     sourceFormat: AVAudioFormat) -> (buffer: AVAudioBuffer, estFrames: Double) {
-        // Capacity must cover the whole batch: packetCapacity × maxPacketSize
-        // ≥ byteLength, so take the larger of the biggest packet and the
-        // ceiling average.
-        let largest = batch.descriptions.map { Int($0.mDataByteSize) }.max() ?? 0
-        let ceilingAverage = (batch.bytes.count + Int(batch.packetCount) - 1) / Int(batch.packetCount)
-        let maxPacketSize = max(largest, max(ceilingAverage, 1))
-
-        let compressed = AVAudioCompressedBuffer(format: sourceFormat,
-                                                 packetCapacity: AVAudioPacketCount(batch.packetCount),
-                                                 maximumPacketSize: maxPacketSize)
-        compressed.byteLength = UInt32(batch.bytes.count)
-        compressed.packetCount = AVAudioPacketCount(batch.packetCount)
-        batch.bytes.withUnsafeBytes { raw in
-            if let base = raw.baseAddress { memcpy(compressed.data, base, raw.count) }
-        }
-        if let dest = compressed.packetDescriptions {
-            for (i, desc) in batch.descriptions.enumerated() { dest[i] = desc }
-        }
-
-        // Estimate output capacity from frames-per-packet (fallback for VBR).
-        let framesPerPacket = sourceFormat.streamDescription.pointee.mFramesPerPacket
-        let estFrames = framesPerPacket > 0
-            ? Double(batch.packetCount) * Double(framesPerPacket)
-            : Double(batch.packetCount) * 1024
-        return (compressed, estFrames)
-    }
-
-    /// Called from the packets callback, mid-ParseBytes: copy and get out.
-    private func handlePackets(numberBytes: UInt32, numberPackets: UInt32,
-                               inputData: UnsafeRawPointer,
-                               packetDescriptions: UnsafeMutablePointer<AudioStreamPacketDescription>?) {
-        guard numberPackets > 0 else { return }
-        let descriptions = packetDescriptions.map {
-            Array(UnsafeBufferPointer(start: $0, count: Int(numberPackets)))
-        } ?? []
-        pendingPackets.append(PendingPackets(
-            bytes: Data(bytes: inputData, count: Int(numberBytes)),
-            descriptions: descriptions,
-            packetCount: numberPackets))
-    }
-
-    private func drainPendingPackets() {
-        guard !pendingPackets.isEmpty else { return }
-        let batches = pendingPackets
-        pendingPackets.removeAll()
-        for batch in batches { convert(batch) }
-    }
-
-    private func convert(_ batch: PendingPackets) {
-        guard let sourceFormat, let converter else { return }
-
-        let input: (buffer: AVAudioBuffer, estFrames: Double)
-        if sourceFormat.streamDescription.pointee.mFormatID == kAudioFormatLinearPCM {
-            guard let pcmInput = makePCMInput(batch, sourceFormat: sourceFormat) else { return }
-            input = pcmInput
-        } else {
-            input = makeCompressedInput(batch, sourceFormat: sourceFormat)
-        }
-        let (inputBuffer, estFrames) = input
-
-        let ratio = outputFormat.sampleRate / sourceFormat.sampleRate
-        let capacity = AVAudioFrameCount(estFrames * ratio) + 16_384
+    /// Convert one input buffer; nil flushes the converter (end of stream).
+    func convertPCM(_ input: AVAudioPCMBuffer?, with converter: AVAudioConverter, capacity: AVAudioFrameCount) {
         guard let pcm = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: capacity) else { return }
-
         let provided = InputFlag()
         var error: NSError?
-        let status = converter.convert(to: pcm, error: &error) { _, outStatus in
-            if provided.raised {
+        converter.convert(to: pcm, error: &error) { _, outStatus in
+            guard !provided.raised else {
                 outStatus.pointee = .noDataNow
                 return nil
             }
             provided.raised = true
-            outStatus.pointee = .haveData
-            return inputBuffer
+            outStatus.pointee = input == nil ? .endOfStream : .haveData
+            return input
         }
-
-        decodedFrames += AVAudioFramePosition(pcm.frameLength)
-        inputFrames += AVAudioFramePosition(estFrames)
         if let error { Self.log.error("convert error: \(error.localizedDescription)") }
-        if (status == .haveData || status == .inputRanDry) && pcm.frameLength > 0 {
-            produce(pcm)
-        }
-    }}
+        if pcm.frameLength > 0 { produce(pcm) }
+    }
+}
 
 /// Maps a file suffix to an AudioFileStream type hint (0 = auto-detect).
 func audioFileTypeHint(forSuffix suffix: String?) -> AudioFileTypeID {

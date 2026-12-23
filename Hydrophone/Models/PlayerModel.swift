@@ -23,27 +23,28 @@ final class PlayerModel {
     var duration: TimeInterval = 0
     private(set) var lastError: String?
 
-    var repeatMode: RepeatMode = .off
+    var repeatMode: RepeatMode = .off {
+        didSet { syncSuccessor() }
+    }
     var shuffle: Bool = false {
         didSet {
             guard oldValue != shuffle else { return }
             rebuildUpcoming()
+            syncSuccessor()
         }
     }
 
     /// Canonical (unshuffled) order, used to restore order when shuffle is off.
     @ObservationIgnored private var unshuffledOrder: [Song] = []
-    /// Tracks handed to the engine: the queue position at hand-off (which the
-    /// engine echoes back in its events, frozen) → the entry's *current*
-    /// position. Queue edits shift positions after hand-off, so events must be
-    /// translated through this map or a boundary would advance to whatever
-    /// song now sits at the stale position.
-    @ObservationIgnored private var spanPositions: [Int: Int] = [:]
+    /// Tracks given to the engine. Internal so tests can echo tokens back
+    /// like the engine does.
+    @ObservationIgnored private(set) var handoffs = HandoffLedger()
     var volume: Double = 1.0 {
-        didSet { forward { await $0.setVolume(self.volume) } }
+        didSet { forward { [volume] in await $0.setVolume(volume) } }
     }
 
-    var isPlaying: Bool { state == .playing }
+    /// Playing as far as the user is concerned: audio is on, or on its way.
+    var isPlaying: Bool { state == .playing || state == .buffering }
 
     /// Whether the Now Playing panel has anything to show (gates its toggles).
     var hasNowPlayingContent: Bool { currentTrack != nil || !upNext.isEmpty }
@@ -54,10 +55,13 @@ final class PlayerModel {
         return queue[(index + 1)...]
     }
 
-    @ObservationIgnored private let playback: PlaybackService?
     // Internal (not private): PlayerModel+RemoteCommands.swift wires this.
     @ObservationIgnored let nowPlaying: NowPlayingCenter?
     @ObservationIgnored private var eventTask: Task<Void, Never>?
+    private typealias Command = @Sendable (PlaybackService) async -> Void
+    /// Intents on their way to the engine, delivered strictly in order (a
+    /// task per call could let a pause overtake the play before it).
+    @ObservationIgnored private var commands: AsyncStream<Command>.Continuation?
     // Internal (not private): the scrobbling logic lives in
     // PlayerModel+Scrobbling.swift and stored properties can't move with it.
     /// Reports plays to the server (`scrobble`): (songId, submission).
@@ -76,16 +80,15 @@ final class PlayerModel {
     /// server-side (an older snapshot overwriting a newer one).
     @ObservationIgnored var queueSaveTask: Task<Void, Never>?
     /// Where a restored queue resumes; consumed by the next stopped→play.
-    @ObservationIgnored private var resumePosition: TimeInterval = 0
+    @ObservationIgnored private(set) var resumePosition: TimeInterval = 0
 
     init(playback: PlaybackService? = nil, nowPlaying: NowPlayingCenter? = nil,
          scrobbler: (@Sendable (String, Bool) async -> Void)? = nil,
          queueStore: (@Sendable (PlayQueueSnapshot) async -> Void)? = nil) {
-        self.playback = playback
         self.nowPlaying = nowPlaying
         self.scrobbler = scrobbler
         self.queueStore = queueStore
-        if let playback { startEventLoop(playback) }
+        if let playback { connect(to: playback) }
         wireRemoteCommands()
     }
 
@@ -123,13 +126,13 @@ final class PlayerModel {
             unshuffledOrder = queue
             return
         }
-        queue.insert(contentsOf: tracks, at: index + 1)
-        syncUnshuffledOrder(inserting: tracks)
+        insertInQueue(tracks, at: index + 1)
     }
 
     func enqueue(_ tracks: [Song]) {
         unshuffledOrder.append(contentsOf: tracks)
         queue.append(contentsOf: tracks)
+        syncSuccessor()
     }
 
     /// Keep the canonical order in step with a mid-queue insert. With
@@ -160,6 +163,7 @@ final class PlayerModel {
         positions.move(fromOffsets: offsets, toOffset: destination)
         remapPositions { positions.firstIndex(of: $0) }
         queue.move(fromOffsets: offsets, toOffset: destination)
+        syncSuccessor()
     }
 
     /// Insert tracks at a specific queue position (drag-into-Up-Next),
@@ -170,13 +174,14 @@ final class PlayerModel {
         queue.insert(contentsOf: tracks, at: clamped)
         remapPositions { $0 >= clamped ? $0 + tracks.count : $0 }
         syncUnshuffledOrder(inserting: tracks)
+        syncSuccessor()
     }
 
     /// Apply a position transform (from a queue mutation) to every tracked
     /// position: the current entry and the entries handed to the engine.
     private func remapPositions(_ transform: (Int) -> Int?) {
         if let current = currentIndex { currentIndex = transform(current) }
-        spanPositions = spanPositions.compactMapValues(transform)
+        handoffs.remap(transform)
     }
 
     func removeFromQueue(at index: Int) {
@@ -192,6 +197,7 @@ final class PlayerModel {
             }
         } else {
             remapPositions { $0 == index ? nil : ($0 > index ? $0 - 1 : $0) }
+            syncSuccessor()
         }
     }
 
@@ -199,7 +205,16 @@ final class PlayerModel {
     func clearUpNext() {
         guard let index = currentIndex, index + 1 < queue.count else { return }
         queue.removeSubrange((index + 1)...)
-        forward { await $0.enqueueNoMore() }
+        remapPositions { $0 > index ? nil : $0 }
+        syncSuccessor()
+    }
+
+    /// Drop everything: for when the queue's songs no longer exist (the app
+    /// moved to another server).
+    func clearAll() {
+        queue = []
+        unshuffledOrder = []
+        clearPlayback()
     }
 
 }
@@ -209,7 +224,7 @@ final class PlayerModel {
 extension PlayerModel {
     func togglePlayPause() {
         switch state {
-        case .playing:
+        case .playing, .buffering:
             state = .paused
             forward { await $0.pause() }
             saveQueueIfNeeded(force: true)
@@ -221,8 +236,6 @@ extension PlayerModel {
             state = .playing
             startCurrent(from: resumePosition)
             resumePosition = 0
-        case .buffering:
-            break
         }
         publishNowPlaying()
     }
@@ -232,9 +245,14 @@ extension PlayerModel {
         if let target = linearNext(after: index) {
             advanceManual(to: target)
         } else {
-            state = .stopped
-            forward { await $0.stop() }
+            stopAtEnd()
         }
+    }
+
+    private func stopAtEnd() {
+        state = .stopped
+        forward { await $0.stop() }
+        publishNowPlaying()
     }
 
     func previous() {
@@ -254,7 +272,13 @@ extension PlayerModel {
     func seek(to time: TimeInterval) {
         position = max(0, min(time, duration))
         let target = position
-        forward { await $0.seek(to: target) }
+        if state == .stopped {
+            // Nothing loaded (e.g. a restored queue): start here later.
+            resumePosition = target
+        } else {
+            forward { await $0.seek(to: target) }
+        }
+        publishNowPlaying()
     }
 
     /// Cycle repeat: off → all → one → off.
@@ -277,6 +301,7 @@ extension PlayerModel {
         currentTrack = queue[index]
         duration = TimeInterval(queue[index].duration ?? 0)
         position = 0
+        resumePosition = 0
         scrobbleTrackStarted()
         saveQueueIfNeeded(force: true)
     }
@@ -303,18 +328,27 @@ extension PlayerModel {
     private func startCurrent(from time: TimeInterval = 0) {
         // A hard start resets the engine's timeline; only the current entry
         // is handed over.
-        spanPositions = currentIndex.map { [$0: $0] } ?? [:]
+        handoffs.clear()
         guard let track = currentTrack, let index = currentIndex else { return }
+        let token = handoffs.handOver(index)
         publishNowPlaying(refreshArtwork: true)
         let args = handoff(for: track)
         forward { await $0.play(songId: args.id, suffix: args.suffix, duration: args.duration,
-                                index: index, from: time, gain: args.gain) }
+                                token: token, from: time, gain: args.gain) }
+    }
+
+    /// Call after anything that can change what plays next: if the engine has
+    /// already pre-buffered a different successor (it does so ~15 s early), or
+    /// was told there is none, have it ask again.
+    private func syncSuccessor() {
+        guard handoffs.isOutdated(successor: autoNext(after:)) else { return }
+        forward { await $0.invalidateNext() }
     }
 
     private func clearPlayback() {
         currentTrack = nil
         currentIndex = nil
-        spanPositions = [:]
+        handoffs.clear()
         state = .stopped
         position = 0
         duration = 0
@@ -336,19 +370,18 @@ extension PlayerModel {
         return nil
     }
 
-    /// Reorder the not-yet-reached tracks for the current shuffle state, leaving
-    /// the current track and any already pre-buffered next in place (so the
-    /// engine's scheduled audio still matches what we display). Turning shuffle
-    /// off restores the original relative order of the upcoming tracks.
+    /// Reorder the upcoming tracks for the current shuffle state. Turning
+    /// shuffle off restores their original relative order.
     private func rebuildUpcoming() {
         guard let current = currentIndex else { return }
-        let pivot = max(current, spanPositions.values.max() ?? current)
-        guard pivot + 1 < queue.count else { return }
-        let upcoming = Array(queue[(pivot + 1)...])
-        let reordered = shuffle
-            ? upcoming.shuffled()
-            : upcoming.sorted { (unshuffledOrder.firstIndex(of: $0) ?? 0) < (unshuffledOrder.firstIndex(of: $1) ?? 0) }
-        queue.replaceSubrange((pivot + 1)..., with: reordered)
+        guard current + 1 < queue.count else { return }
+        let upcoming = Array(queue[(current + 1)...])
+        queue.replaceSubrange((current + 1)..., with: shuffle ? upcoming.shuffled() : inOriginalOrder(upcoming))
+    }
+
+    private func inOriginalOrder(_ songs: [Song]) -> [Song] {
+        let ranks = Dictionary(unshuffledOrder.enumerated().map { ($1.id, $0) }, uniquingKeysWith: min)
+        return songs.sorted { ranks[$0.id, default: 0] < ranks[$1.id, default: 0] }
     }
 
 }
@@ -356,11 +389,16 @@ extension PlayerModel {
 // MARK: - Event loop & Now Playing
 
 extension PlayerModel {
-    private func startEventLoop(_ playback: PlaybackService) {
+    private func connect(to playback: PlaybackService) {
         eventTask = Task { [weak self] in
             for await event in playback.events {
                 self?.handle(event)
             }
+        }
+        let (stream, continuation) = AsyncStream.makeStream(of: Command.self)
+        commands = continuation
+        Task {
+            for await command in stream { await command(playback) }
         }
     }
 
@@ -368,6 +406,9 @@ extension PlayerModel {
     func handle(_ event: PlaybackEvent) {
         switch event {
         case let .stateChanged(newState):
+            // The engine gave up (rather than being told to stop): the next
+            // play picks up where it broke off.
+            if newState == .stopped, state != .stopped { resumePosition = position }
             state = newState
             publishNowPlaying()
         case let .position(time, dur):
@@ -376,54 +417,48 @@ extension PlayerModel {
             nowPlaying?.updateProgress(position: position, duration: duration, state: state)
             scrobbleIfPlayedEnough()
             saveQueueIfNeeded()
-        case let .trackChanged(index):
-            gaplessAdvance(to: index)
-        case let .wantNext(afterIndex):
-            provideNext(after: afterIndex)
+        case let .trackChanged(token):
+            gaplessAdvance(to: token)
+        case let .wantNext(token):
+            provideNext(after: token)
         case .ended:
             state = .stopped
             publishNowPlaying()
         case let .failed(message):
             lastError = message
-            state = .stopped
         }
     }
 
     /// Dismiss the surfaced playback error (the alert's binding).
     func clearError() { lastError = nil }
 
-    /// The engine crossed a gapless boundary into a pre-buffered track. `echo`
-    /// is the queue position at hand-off; translate it to the entry's current
-    /// position (queue edits may have shifted it since).
-    private func gaplessAdvance(to echo: Int) {
-        // Echoes not in the map were never handed over in this timeline
-        // (stale event across a hard restart) — ignore rather than advance to
-        // whatever now sits at that position.
-        guard let index = spanPositions.removeValue(forKey: echo),
-              queue.indices.contains(index), index != currentIndex else { return }
-        let previous = currentIndex
-        setCurrent(index)
-        // The span that just finished is done — drop its stale mapping.
-        if let previous {
-            spanPositions = spanPositions.filter { $0.value != previous }
+    /// The engine crossed a gapless boundary into a pre-buffered track.
+    private func gaplessAdvance(to token: Int) {
+        let expected = currentIndex.flatMap(autoNext(after:))
+        guard let entered = handoffs.enter(token) else { return }
+        guard let position = entered.position, position == expected else {
+            // The queue changed too late for the engine to swap its
+            // pre-buffered track: switch to the right one now.
+            if let expected { advanceManual(to: expected) } else { stopAtEnd() }
+            return
         }
+        setCurrent(position)
         publishNowPlaying(refreshArtwork: true)
     }
 
-    /// The engine asks for the successor to pre-buffer. `echo` is the position
-    /// (at hand-off) of the track that finished decoding; its successor is
-    /// computed from that entry's *current* position.
-    private func provideNext(after echo: Int) {
-        let anchor = spanPositions[echo] ?? currentIndex ?? echo
-        guard let target = autoNext(after: anchor), queue.indices.contains(target) else {
-            Task { await playback?.enqueueNoMore() }
+    /// The engine asks for the successor to pre-buffer behind the track it
+    /// knows as `token`.
+    private func provideNext(after token: Int) {
+        guard let anchor = handoffs.reopen(after: token) else { return }
+        guard let target = (anchor.position ?? currentIndex).flatMap(autoNext(after:)) else {
+            handoffs.noMore()
+            forward { await $0.enqueueNoMore() }
             return
         }
-        spanPositions[target] = target
-        guard let playback else { return }
         let args = handoff(for: queue[target])
-        Task { await playback.enqueueNext(songId: args.id, suffix: args.suffix,
-                                          duration: args.duration, index: target, gain: args.gain) }
+        let next = handoffs.handOver(target)
+        forward { await $0.enqueueNext(songId: args.id, suffix: args.suffix,
+                                       duration: args.duration, token: next, gain: args.gain) }
     }
 
     // MARK: - Now Playing
@@ -432,19 +467,20 @@ extension PlayerModel {
     /// change also refreshes the artwork (state syncs skip the fetch).
     private func publishNowPlaying(refreshArtwork: Bool = false) {
         nowPlaying?.update(track: currentTrack, state: state, position: position, duration: duration)
-        guard refreshArtwork, let coverArt = currentTrack?.coverArt else { return }
-        Task { [weak self, cacheKey = currentTrack?.artworkKey] in
-            let image = await ArtworkCache.shared.image(coverArt: coverArt, cacheKey: cacheKey,
+        guard refreshArtwork, let nowPlaying, let track = currentTrack else { return }
+        Task { [weak self] in
+            let image = await ArtworkCache.shared.image(coverArt: track.coverArt, cacheKey: track.artworkKey,
                                                         size: 600)
-            self?.nowPlaying?.updateArtwork(image)
+            // Skipping quickly: a slow fetch mustn't land on a later track.
+            guard self?.currentTrack?.id == track.id else { return }
+            nowPlaying.updateArtwork(image)
         }
     }
 
     // MARK: - Helpers
 
     /// Forward intent to the playback service if present (no-op in tests).
-    private func forward(_ action: @escaping @Sendable (PlaybackService) async -> Void) {
-        guard let playback else { return }
-        Task { await action(playback) }
+    private func forward(_ action: @escaping Command) {
+        commands?.yield(action)
     }
 }

@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import CryptoKit
+import ImageIO
 
 /// Two-tier artwork cache: an in-memory `NSCache` over a persistent on-disk
 /// store. Cover art is immutable, so a disk hit is authoritative and kept
@@ -45,6 +46,8 @@ final class ArtworkCache {
 
     init() {
         cache.countLimit = 400
+        // Decoded bitmaps: a full-size hero weighs as much as 20 grid tiles.
+        cache.totalCostLimit = 128 * 1024 * 1024
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         diskRoot = base
@@ -81,7 +84,8 @@ final class ArtworkCache {
             let image = await Self.load(id: id, identity: identity, size: size,
                                         client: client, dir: dir)
             if let self, let image {
-                self.cache.setObject(image, forKey: key as NSString)
+                self.cache.setObject(image, forKey: key as NSString,
+                                     cost: Int(image.size.width * image.size.height) * 4)
                 if !(self.sizesByID[identity]?.contains(size) ?? false) {
                     self.sizesByID[identity, default: []].append(size)
                 }
@@ -132,7 +136,7 @@ final class ArtworkCache {
             // Same governed path as every other fetch: the concurrency cap
             // and the one-retry ladder apply to originals too.
             guard let url = try? await client.coverArtURL(id: id),
-                  let (fetched, _) = await fetchWithRetry(url) else { return nil }
+                  let fetched = await fetchWithRetry(url) else { return nil }
             try? fetched.write(to: cacheURL, options: .atomic)
             data = fetched
         }
@@ -171,19 +175,34 @@ final class ArtworkCache {
         let fileURL = dir.appendingPathComponent(filename(identity: identity, size: size))
         // Disk first: cover art doesn't change, so a hit is authoritative
         // (and never waits on the network limiter).
-        if let data = try? Data(contentsOf: fileURL), let image = NSImage(data: data) {
+        if let data = try? Data(contentsOf: fileURL), let image = decode(data, maxPixels: size) {
             return image
         }
         guard let url = try? await client.coverArtURL(id: id, size: size) else { return nil }
-        guard let (data, image) = await fetchWithRetry(url) else { return nil }
+        guard let data = await fetchWithRetry(url) else { return nil }
         try? data.write(to: fileURL, options: .atomic)
-        return image
+        return decode(data, maxPixels: size)
+    }
+
+    /// Decode to a bitmap now, off the main actor. `NSImage(data:)` defers
+    /// that to the first draw — on the main thread, mid-scroll.
+    nonisolated static func decode(_ data: Data, maxPixels: Int) -> NSImage? {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixels
+        ]
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        else { return nil }
+        return NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))
     }
 
     /// Fetch behind the concurrency cap. One retry: after the server's
     /// Retry-After on a 429, or a short pause on a plain failure — a
     /// transient blip must not leave a gray tile for the whole session.
-    private nonisolated static func fetchWithRetry(_ url: URL) async -> (Data, NSImage)? {
+    private nonisolated static func fetchWithRetry(_ url: URL) async -> Data? {
         var result = await fetchLimiter.run { await fetch(url) }
         switch result {
         case let .rateLimited(delay):
@@ -195,25 +214,27 @@ final class ArtworkCache {
         case .image:
             break
         }
-        guard case let .image(data, image) = result else { return nil }
-        return (data, image)
+        guard case let .image(data) = result else { return nil }
+        return data
     }
 
     private enum FetchResult {
-        case image(Data, NSImage)
+        case image(Data)
         case rateLimited(TimeInterval)
         case failed
     }
 
     private nonisolated static func fetch(_ url: URL) async -> FetchResult {
-        guard let (data, response) = try? await URLSession.shared.data(from: url) else {
+        guard let (data, response) = try? await URLSession.uncached.data(from: url) else {
             return .failed
         }
         if let http = response as? HTTPURLResponse, http.statusCode == 429 {
             return .rateLimited(retryDelay(from: http))
         }
-        guard let image = NSImage(data: data) else { return .failed }
-        return .image(data, image)
+        guard CGImageSourceCreateWithData(data as CFData, nil).flatMap(CGImageSourceGetType) != nil else {
+            return .failed
+        }
+        return .image(data)
     }
 
     /// Seconds to wait per the 429's Retry-After header (delta-seconds form),

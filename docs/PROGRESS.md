@@ -52,6 +52,30 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
+## State-of-the-app review: decoder, engine and security fixes (2026-12-23)
+Unreleased. Hermetic suite, live suite (Navidrome 0.66 demo) and a mock server
+(connection drops, Ogg, index-last M4A, missing files) pass.
+- **Security:** request URLs, login token included, were written to
+  `Cache.db`. Server sessions no longer cache; old files are deleted at launch.
+- **Native AAC/ALAC in M4A**; ALAC used to become a lossy MP3 transcode.
+- **Exact track lengths:** FLAC lost its last frame, MP3/AAC kept their encoder
+  padding. Both broke gapless.
+- **Queue edits near a track's end now count** (Play Next, remove, clear,
+  shuffle, repeat); before, the pre-buffered track played regardless, or
+  playback ended despite newly added tracks.
+- **Connection drops resume** mid-track; a failure alert no longer marks
+  playback stopped while audio continues.
+- **Pause/seek:** seeking while paused stays paused; pausing works while
+  buffering; no more stuck playback after changing device while paused.
+- **Sleep:** paused or finished playback no longer keeps the Mac awake.
+- **Switching servers** clears the old library and queue (`reset()` was never
+  called). Album pages can't mix after a quick sort/filter change; the column
+  browser loads up to 5,000 songs per genre, not 100.
+- **Leaner:** artwork decodes off the main thread; one Keychain read instead
+  of one per request; Now Playing published on change instead of 5×/s.
+- **Housekeeping:** zero warnings again, test host off the real server, CI
+  actions on current majors (not yet exercised), stray docs corrected.
+
 ## Navidrome client directory: submission opened (2026-08-16)
 PR navidrome/website#425 adds Hydrophone to the official client apps
 directory (assets/apps/hydrophone: schema-validated YAML + five WebP
@@ -1336,8 +1360,8 @@ Status: **UI + data flow working in-memory; SwiftData cache not yet wired.**
   eliminated 2026-07-07 — always-true casts collapsed via typed throws,
   `MusicTrackTable.Coordinator` made `@MainActor`, converter input flags
   boxed, date decoding moved to Sendable `Date.ISO8601FormatStyle`).
-- ✅ `xcodebuild test` — full suite green (**TEST SUCCEEDED**, 67 tests,
-  0 failures), and CI repeats the run on every push
+- ✅ `xcodebuild test` — full suite green (2026-12-23: 149 run, 0 failures, 3 opt-in
+  live playback tests skipped), and CI repeats the run on every push
   (`.github/workflows/tests.yml`).
 
 ### Live verification — 2026-06-22, against Navidrome 0.62.0 (real server)

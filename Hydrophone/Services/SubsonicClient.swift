@@ -18,7 +18,7 @@ actor SubsonicClient {
     /// per base URL (a reconnect to a different server re-resolves).
     private var formPostSupport: (baseURL: URL, supported: Bool)?
 
-    init(credentials: CredentialStore, session: URLSession = .shared) {
+    init(credentials: CredentialStore, session: URLSession = .uncached) {
         self.credentials = credentials
         self.session = session
         self.decoder = SubsonicClient.makeDecoder()
