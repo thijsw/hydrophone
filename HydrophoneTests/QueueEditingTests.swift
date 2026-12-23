@@ -3,7 +3,7 @@ import Foundation
 @testable import Hydrophone
 
 /// Up Next queue editing + gapless successor logic in PlayerModel
-/// (engine-independent). See docs/03-playback-engine.md, docs/08-testing.md.
+/// (engine-independent).
 @MainActor
 struct QueueEditingTests {
     private func songs(_ ids: [String]) -> [Song] {

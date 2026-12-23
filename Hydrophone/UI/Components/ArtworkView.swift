@@ -2,7 +2,6 @@ import SwiftUI
 
 /// Async, cached cover-art view with a placeholder. Requests a server-resized
 /// image at roughly the displayed point size × screen scale.
-/// See docs/05-data-and-caching.md.
 struct ArtworkView: View {
     let coverArt: String?
     /// Cache identity — pass `song.artworkKey`/`album.artworkKey` so all

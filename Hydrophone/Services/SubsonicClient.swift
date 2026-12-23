@@ -3,7 +3,6 @@ import CryptoKit
 
 /// Actor that performs all OpenSubsonic HTTP. Builds authenticated requests,
 /// decodes the response envelope, and maps failures to `SubsonicError`.
-/// See docs/01-architecture.md and docs/02-opensubsonic-api.md.
 actor SubsonicClient {
     /// Protocol version we advertise. 1.16.1 is broadly supported.
     static let protocolVersion = "1.16.1"

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Read-only "Get Info" sheet for a track: artwork + primary metadata on top,
-/// then the technical details the server reports. Tag editing is post-v1
-/// (see docs/00-overview.md), so everything here is display-only.
+/// then the technical details the server reports. Tag editing is out of
+/// scope, so everything here is display-only.
 struct TrackInfoView: View {
     let song: Song
     @Environment(\.dismiss) private var dismiss

@@ -7,7 +7,7 @@ import AVFoundation
 /// Not `AVAudioConverter`: that wrapper rejects every ALAC packet with
 /// `'!dat'`, with or without its `magicCookie` set, while the C converter it
 /// wraps decodes the same packets bit-exactly. For the formats both handle,
-/// their output is sample-identical. See docs/03-playback-engine.md.
+/// their output is sample-identical.
 final class PacketDecoder {
     private let converter: AudioConverterRef
     private let outputFormat: AVAudioFormat

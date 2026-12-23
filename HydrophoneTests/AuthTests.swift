@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import Hydrophone
 
-/// Auth token + salt behavior. See docs/02-opensubsonic-api.md, docs/08-testing.md.
+/// Auth token + salt behavior.
 struct AuthTests {
     @Test func md5TokenMatchesKnownVector() {
         // From the Subsonic API docs example: password "sesame", salt "c19b2d".

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Events emitted by `PlaybackService` and consumed by `PlayerModel` on the
-/// main actor. See docs/03-playback-engine.md.
+/// main actor.
 enum PlaybackEvent: Sendable {
     case stateChanged(PlaybackState)
     case position(time: TimeInterval, duration: TimeInterval)

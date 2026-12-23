@@ -1,11 +1,11 @@
 import SwiftUI
 
 /// The iTunes-style sidebar: a Library section and a Playlists section with
-/// create / rename / delete. See docs/04-ui-ux.md.
+/// create / rename / delete.
 struct SidebarView: View {
     @Binding var selection: SidebarSelection?
     /// Called when the already-selected row is clicked again — RootView pops
-    /// back to the section root (dismisses an open album). See `04`.
+    /// back to the section root (dismisses an open album).
     var onReselect: () -> Void = {}
     @Environment(LibraryModel.self) private var library
     @Environment(AppModel.self) private var app

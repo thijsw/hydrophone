@@ -3,7 +3,7 @@ import SwiftUI
 // The now-playing experience lives in the window's top toolbar (a radical move
 // from the classic bottom bar): transport controls sit at the leading edge, an
 // "LCD" now-playing display is centered, and volume sits trailing. These views
-// are wired into the toolbar from `RootView`. See docs/04-ui-ux.md.
+// are wired into the toolbar from `RootView`.
 
 // MARK: - Transport (above the sidebar)
 

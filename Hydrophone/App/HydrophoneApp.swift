@@ -3,7 +3,7 @@ import SwiftUI
 /// Application entry point. Defines the scenes (main window, Settings,
 /// menu-bar Now Playing panel) and injects the shared observable models into
 /// the SwiftUI environment so every window and the menu-bar panel observe the
-/// same state. See docs/01-architecture.md and docs/04-ui-ux.md.
+/// same state.
 @main
 struct HydrophoneApp: App {
     /// Single source of truth for the whole app, owned for the process lifetime.

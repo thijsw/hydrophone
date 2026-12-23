@@ -34,7 +34,7 @@ final class AudioDeviceListObserver: @unchecked Sendable {
 }
 
 /// Thin Core Audio wrapper to enumerate output-capable devices and resolve the
-/// system default. See docs/03-playback-engine.md (output device selection).
+/// system default.
 enum AudioOutputDevices {
     private static let system = AudioObjectID(kAudioObjectSystemObject)
 

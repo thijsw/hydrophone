@@ -6,7 +6,7 @@ import AudioToolbox
 
 /// The progressive decoder must return exactly the audio that went into a
 /// file: every frame, no more, no less. A frame short is a skip at a gapless
-/// seam; a frame extra (encoder padding) is a hole. See docs/03.
+/// seam; a frame extra (encoder padding) is a hole.
 struct StreamingFormatTests {
     private struct Format: Sendable, CustomTestStringConvertible {
         let name: String, suffix: String, id: AudioFormatID, rate: Double, bits: Int
@@ -17,8 +17,7 @@ struct StreamingFormatTests {
 
     private static let formats = [
         // FLAC: constructing AVFoundation buffers in the parser callback used
-        // to corrupt decoding (PROGRESS 2026-07-16), and the final frame was
-        // never delivered.
+        // to corrupt decoding, and the final frame was never delivered.
         Format(name: "FLAC", suffix: "flac", id: kAudioFormatFLAC, rate: 44_100, bits: 16, tolerance: 1e-4),
         Format(name: "FLAC 24/96", suffix: "flac", id: kAudioFormatFLAC, rate: 96_000, bits: 24, tolerance: 1e-6),
         Format(name: "ALAC", suffix: "m4a", id: kAudioFormatAppleLossless, rate: 44_100, bits: 16, tolerance: 1e-4),

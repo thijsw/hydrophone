@@ -3,7 +3,7 @@ import SwiftUI
 /// Songs browse view. With the column browser enabled (View menu / toolbar),
 /// shows the Genre → Artist → Album browser; otherwise a flat songs table.
 /// Note: Subsonic has no "all songs" endpoint, so the flat list shows a random
-/// sample (see docs/05-data-and-caching.md, known limitation).
+/// sample.
 struct SongsView: View {
     @Environment(AppModel.self) private var app
     @Environment(LibraryModel.self) private var library

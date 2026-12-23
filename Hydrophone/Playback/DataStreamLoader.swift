@@ -2,7 +2,7 @@ import Foundation
 
 /// Streams an HTTP body as it arrives, delivering `Data` chunks via an
 /// `AsyncThrowingStream`. Used by the progressive decode pipeline so audio
-/// starts before the whole file is downloaded. See docs/03-playback-engine.md.
+/// starts before the whole file is downloaded.
 final class DataStreamLoader: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private var continuation: AsyncThrowingStream<Data, Error>.Continuation?
     private var session: URLSession?

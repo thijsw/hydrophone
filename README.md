@@ -30,8 +30,7 @@ keyboard-friendly, low-footprint, native — instead of a browser tab.
 ## Features
 
 - True gapless playback; streaming decode of FLAC, ALAC, MP3, AAC, WAV,
-  AIFF —
-  with automatic server-transcode fallback for anything else
+  AIFF — with automatic server-transcode fallback for anything else
 - Hardware sample-rate matching (on by default) — your DAC runs at each
   track's native rate
 - ReplayGain volume normalization (track/album) with peak protection
@@ -77,12 +76,10 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
   -destination 'platform=macOS' build   # or: test
 ```
 
-The [`docs/`](docs/) directory holds the full design docs — architecture,
-the playback-engine deep-dive (gapless + crackle forensics), API layer,
-UI/UX rationale — and the running build log
-([`docs/PROGRESS.md`](docs/PROGRESS.md)). The test suite runs hermetically —
-in CI on every push ([`tests.yml`](.github/workflows/tests.yml)) — and an
-opt-in live suite exercises a real server via `HYDROPHONE_HOST/USER/PASS`
+[`CLAUDE.md`](CLAUDE.md) lists the design constraints and pitfalls worth
+knowing before you change something. The test suite runs hermetically — in CI
+on `main` and pull requests ([`tests.yml`](.github/workflows/tests.yml)) — and
+an opt-in live suite exercises a real server via `HYDROPHONE_HOST/USER/PASS`
 env vars. Releases ship through [`scripts/release.sh`](scripts/release.sh)
 (archive → notarize → staple) and [`scripts/publish.sh`](scripts/publish.sh);
 the [website](https://hydrophone.app/) redeploys itself from

@@ -9,11 +9,11 @@ import CoreAudio
 import AudioToolbox
 import os
 
-/// Owns the `AVAudioEngine` graph and drives the Option A progressive decode
+/// Owns the `AVAudioEngine` graph and drives the progressive decode
 /// pipeline. Achieves **gapless** playback by decoding every track to one
 /// canonical output format and scheduling consecutive tracks back-to-back on a
 /// single `AVAudioPlayerNode` (no stop between tracks), pre-buffering the next
-/// track via a pull model. See docs/03-playback-engine.md.
+/// track via a pull model.
 ///
 /// Coordination with `PlayerModel`:
 /// - `play(...)` hard-starts a track (used for first play, manual skip, seek).
@@ -217,7 +217,7 @@ extension PlaybackService {
     }
 
     /// Re-open `span`'s track at `time`, keeping a pause in effect. The way to
-    /// seek (Option A has no random access) and to leave a wedged graph.
+    /// seek (the stream has no random access) and to leave a wedged graph.
     private func restart(_ span: TrackSpan, at time: TimeInterval) {
         let wasPaused = transport.isPausedish
         var request = span.request

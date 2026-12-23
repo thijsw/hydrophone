@@ -6,8 +6,7 @@ import AVFoundation
 /// Opt-in integration tests that run against a real OpenSubsonic server. They
 /// are **skipped** unless `HYDROPHONE_HOST`, `HYDROPHONE_USER`, and
 /// `HYDROPHONE_PASS` are set in the environment, so no credentials are committed.
-/// These exercise the live wire format + the Option A decode pipeline end to
-/// end. See docs/03-playback-engine.md, docs/08-testing.md.
+/// These exercise the live wire format + the decode pipeline end to end.
 struct LiveDecodeTests {
     private struct Env {
         let host: URL, user: String, pass: String

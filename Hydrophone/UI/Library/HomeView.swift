@@ -4,7 +4,6 @@ import SwiftUI
 /// most recently played album (blurred-artwork backdrop, inline Play), then
 /// discovery shelves at varied sizes. Backed by the server's `getAlbumList2`
 /// list types; Recently/Most Played are fed by the app's own scrobbling.
-/// See docs/04-ui-ux.md.
 struct HomeView: View {
     @Environment(LibraryModel.self) private var library
 

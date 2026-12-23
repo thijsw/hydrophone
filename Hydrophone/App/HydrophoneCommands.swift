@@ -2,7 +2,6 @@ import SwiftUI
 
 /// Menu-bar commands and standard keyboard shortcuts. Playback controls are
 /// reachable from the Controls menu, not buried behind buttons.
-/// See docs/04-ui-ux.md.
 struct HydrophoneCommands: Commands {
     let app: AppModel
     @AppStorage("showUpNext") private var showUpNext = false

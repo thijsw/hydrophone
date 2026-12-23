@@ -3,9 +3,8 @@ import Observation
 import os
 
 /// Observable library-browsing state. Loads albums/artists/songs/genres from
-/// the server with pagination. The SwiftData cache layer is layered in during
-/// M2 (docs/05-data-and-caching.md); this model currently fetches directly via
-/// the client and holds results in memory.
+/// the server with pagination and holds them in memory for the session: the
+/// app needs the server to play anything, so there is no metadata cache.
 @MainActor
 @Observable
 final class LibraryModel {

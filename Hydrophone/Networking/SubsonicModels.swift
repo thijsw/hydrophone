@@ -2,7 +2,6 @@ import Foundation
 
 /// Value types mirroring the OpenSubsonic JSON, kept close to the wire and
 /// `Sendable` so they cross actor boundaries safely.
-/// See docs/02-opensubsonic-api.md.
 
 /// OpenSubsonic multi-genre entry. Newer servers (e.g. Navidrome 0.62) return a
 /// `genres` array instead of the legacy single `genre` string.

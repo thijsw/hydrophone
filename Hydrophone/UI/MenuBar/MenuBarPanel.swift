@@ -4,7 +4,7 @@ import SwiftUI
 /// sharing the main window's PlayerModel and the design language of the
 /// Now Playing inspector: slim accent scrubber with elapsed/total times, and
 /// a transport row with the accent-filled play circle flanked by shuffle and
-/// repeat toggles. See docs/04-ui-ux.md.
+/// repeat toggles.
 struct MenuBarPanel: View {
     @Environment(PlayerModel.self) private var player
 

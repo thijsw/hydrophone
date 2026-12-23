@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import Hydrophone
 
-/// Server-address normalization. See docs/02-opensubsonic-api.md.
+/// Server-address normalization.
 @MainActor
 struct ConnectionTests {
     private func norm(_ address: String) -> String? {

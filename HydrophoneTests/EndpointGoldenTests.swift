@@ -5,7 +5,7 @@ import Foundation
 /// Golden request locks: the exact query-item array (name, value, **order**)
 /// each endpoint factory produces. Order matters — `SubsonicClient.formBody`
 /// serializes items in order — so these pin the wire format across internal
-/// refactors of `Endpoint`. See docs/08-testing.md.
+/// refactors of `Endpoint`.
 struct EndpointGoldenTests {
     private func q(_ name: String, _ value: String) -> URLQueryItem {
         URLQueryItem(name: name, value: value)

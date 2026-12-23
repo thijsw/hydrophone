@@ -27,7 +27,6 @@ struct ServerInfo: Sendable, Equatable {
 /// Decodes the `subsonic-response` envelope: the common status/capability
 /// fields, plus an optional endpoint-specific `Body` decoded from the same
 /// level. On a failed status the body is skipped and `error` is populated.
-/// See docs/02-opensubsonic-api.md.
 struct InnerResponse<Body: Decodable & Sendable>: Decodable, Sendable {
     let info: ServerInfo
     let error: SubsonicAPIError?

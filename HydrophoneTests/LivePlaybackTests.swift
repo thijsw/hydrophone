@@ -5,7 +5,7 @@ import Foundation
 /// Opt-in tests that drive the real engine (muted) on the real output device,
 /// streaming from the server in `HYDROPHONE_HOST/USER/PASS`. They cover what
 /// the hermetic suite can't: the engine's side of pause, seek, queue edits
-/// and end of queue. See docs/08-testing.md.
+/// and end of queue.
 @MainActor
 @Suite(.serialized, .enabled(if: LiveServer.credentials != nil))
 struct LivePlaybackTests {

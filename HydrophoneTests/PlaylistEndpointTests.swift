@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import Hydrophone
 
-/// Playlist CRUD/reorder request construction (M5). See docs/02-opensubsonic-api.md.
+/// Playlist CRUD/reorder request construction.
 struct PlaylistEndpointTests {
     private func values(_ items: [URLQueryItem], _ name: String) -> [String] {
         items.filter { $0.name == name }.compactMap(\.value)

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Grid of album artwork with infinite-scroll pagination. Selecting an album
-/// opens its track list. See docs/04-ui-ux.md.
+/// opens its track list.
 struct AlbumsView: View {
     @Environment(AppModel.self) private var app
     @Environment(LibraryModel.self) private var library

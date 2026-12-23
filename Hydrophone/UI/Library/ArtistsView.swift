@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Artists as a master-detail split (no push navigation): the artist list on
 /// the left, the selected artist's albums on the right. Search hands an artist
-/// off via `Navigator.pendingArtist`. See docs/04-ui-ux.md.
+/// off via `Navigator.pendingArtist`.
 struct ArtistsView: View {
     @Environment(AppModel.self) private var app
     @Environment(LibraryModel.self) private var library
@@ -10,7 +10,7 @@ struct ArtistsView: View {
     /// Persisted, not @State: opening an album replaces this whole view in
     /// the detail column (RootView), so view state dies while browsing an
     /// album — Back must land on the same artist. Doubles as cross-launch
-    /// restoration (the app-wide @AppStorage pattern, docs/06).
+    /// restoration (the app-wide @AppStorage pattern).
     @AppStorage("artistsSelectedID") private var selectedID: Artist.ID?
 
     private var selected: Artist? {

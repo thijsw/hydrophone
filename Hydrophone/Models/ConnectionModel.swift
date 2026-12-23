@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// Observable server-connection + authentication state. Backs the Settings
-/// window and gates library loading. See docs/02-opensubsonic-api.md.
+/// window and gates library loading.
 @MainActor
 @Observable
 final class ConnectionModel {
