@@ -188,11 +188,10 @@ struct TrackTableView: View {
 
 func formatTime(_ seconds: Int?) -> String {
     guard let seconds, seconds > 0 else { return "—" }
-    let minutes = seconds / 60
-    let remainder = seconds % 60
-    return String(format: "%d:%02d", minutes, remainder)
+    return formatTime(TimeInterval(seconds))
 }
 
+/// A place in a song, so zero is a time like any other.
 func formatTime(_ seconds: TimeInterval) -> String {
-    formatTime(Int(seconds.rounded()))
+    String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60)
 }

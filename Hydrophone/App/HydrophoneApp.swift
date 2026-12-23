@@ -15,7 +15,7 @@ struct HydrophoneApp: App {
         // lists the window in the Window menu, so it can be reopened after
         // closing (App Review guideline 4).
         Window("Hydrophone", id: "main") {
-            RootView()
+            MainWindow()
                 .environment(app)
                 .environment(app.player)
                 .environment(app.library)

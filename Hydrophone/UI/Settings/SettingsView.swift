@@ -1,114 +1,78 @@
 import SwiftUI
 
-/// Native Settings (Preferences) window: server connection, authentication,
-/// and transcoding.
+/// The Settings window, in the system's own style.
 struct SettingsView: View {
     var body: some View {
         TabView {
-            ConnectionSettingsView()
-                .tabItem { Label("Connection", systemImage: "network") }
             PlaybackSettingsView()
-                .tabItem { Label("Playback", systemImage: "play.circle") }
+                .tabItem { Label("Playback", systemImage: "speaker.wave.2") }
+            AccountSettingsView()
+                .tabItem { Label("Account", systemImage: "person.crop.circle") }
         }
-        .frame(width: 480)
+        .frame(width: 520)
     }
 }
 
-private struct ConnectionSettingsView: View {
+private struct AccountSettingsView: View {
     @Environment(ConnectionModel.self) private var connection
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        @Bindable var connection = connection
         Form {
-            Section("Server") {
-                TextField("Server Address", text: $connection.serverAddress,
-                          prompt: Text("https://music.example.com"))
-                    .textContentType(.URL)
-            }
-
-            Section("Authentication") {
-                Picker("Method", selection: $connection.authMethod) {
-                    Text("Password (token)").tag(ServerCredentials.AuthMethod.tokenSalt)
-                    Text("API Key").tag(ServerCredentials.AuthMethod.apiKey)
-                }
-                TextField("Username", text: $connection.username)
-                SecureField(connection.authMethod == .apiKey ? "API Key" : "Password",
-                            text: $connection.secret)
-            }
-
-            Section {
-                HStack {
-                    Button("Test Connection") {
-                        Task { await connection.testConnection() }
-                    }
-                    Button("Save & Connect") {
-                        Task { await connection.saveAndConnect() }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    Spacer()
-                    if connection.isConfigured {
-                        Button("Disconnect", role: .destructive) { connection.disconnect() }
-                    }
-                }
-                statusRow
-            }
-
-            if connection.isConfigured {
+            if connection.isConfigured, !connection.isSigningIn {
+                account
+            } else {
                 Section {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Ask the server to rescan its music folders.")
-                                .font(.callout).foregroundStyle(.secondary)
-                            if let message = connection.scanMessage {
-                                Text(message).font(.callout)
-                            }
-                        }
-                        Spacer()
-                        Button("Scan Library") {
-                            Task { await connection.startLibraryScan() }
-                        }
-                    }
-                }
-            }
-
-            // A zero-setup way in for new users (and App Review): the public
-            // Navidrome demo server. Hidden once a server is configured, so
-            // it can't clobber a real setup with one click.
-            if !connection.isConfigured {
-                Section {
-                    HStack {
-                        Text("No server yet? Try the public Navidrome demo.")
-                            .font(.callout).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Use Demo Server") {
-                            connection.serverAddress = "https://demo.navidrome.org"
-                            connection.authMethod = .tokenSalt
-                            connection.username = "demo"
-                            connection.secret = "demo"
-                            Task { await connection.saveAndConnect() }
-                        }
+                    LabeledContent("Not signed in") {
+                        Button("Sign In…") { openWindow(id: "main") }
                     }
                 }
             }
         }
         .formStyle(.grouped)
-        .padding()
+        .fixedSize(horizontal: false, vertical: true)
     }
 
-    @ViewBuilder
-    private var statusRow: some View {
-        switch connection.state {
-        case .unconfigured:
-            EmptyView()
-        case .connecting:
-            HStack { ProgressView().controlSize(.small); Text("Connecting…") }
-        case let .connected(info):
-            Label("Connected to \(info.type ?? "server") \(info.serverVersion ?? "")",
-                  systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
-        case let .failed(message):
-            Label(message, systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.red)
+    @ViewBuilder private var account: some View {
+        Section {
+            LabeledContent("Server", value: connection.serverAddress)
+            LabeledContent("Signed in", value: connection.authMethod == .apiKey
+                ? "With an API key" : "As \(connection.username)")
+            LabeledContent("Status") {
+                switch connection.state {
+                case .unconfigured, .connecting:
+                    Text("Connecting…")
+                case let .connected(info):
+                    Text(["Connected to", info.type?.capitalized ?? "server", info.serverVersion]
+                        .compactMap(\.self).joined(separator: " "))
+                case let .failed(message):
+                    VStack(alignment: .trailing) {
+                        Text(message).multilineTextAlignment(.trailing)
+                        Button("Try Again") { Task { await connection.refresh() } }
+                    }
+                }
+            }
+        } footer: {
+            HStack {
+                Spacer()
+                Button("Change Account…") {
+                    connection.changeAccount()
+                    openWindow(id: "main")
+                }
+                Button("Sign Out") {
+                    connection.signOut()
+                    openWindow(id: "main")
+                }
+            }
+        }
+        Section("Library") {
+            LabeledContent {
+                Button("Scan Now") { Task { await connection.startLibraryScan() } }
+                    .disabled(!connection.isConnected)
+            } label: {
+                Text("Look for new music")
+                Text(connection.scanMessage ?? "The server goes through its music folders again")
+            }
         }
     }
 }
@@ -140,7 +104,7 @@ private struct PlaybackSettingsView: View {
         @Bindable var connection = connection
         Form {
             Section("Output") {
-                Picker("Output Device", selection: $outputDeviceUID) {
+                Picker("Output device", selection: $outputDeviceUID) {
                     Text("System Default").tag("")
                     ForEach(devices.filter { !$0.isAirPlay }) { device in
                         Text(device.name).tag(device.uid)
@@ -165,49 +129,44 @@ private struct PlaybackSettingsView: View {
                     Text("Playing through the system default until it reconnects.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
-                Toggle("Match hardware sample rate", isOn: $matchSampleRate)
-                Text("Runs the output device at each track's native sample rate, so nothing is resampled " +
-                     "on the way to your DAC. Other apps sharing the device may blip when the rate changes.")
-                    .font(.callout).foregroundStyle(.secondary)
-                Picker("Volume normalization", selection: $replayGainMode) {
-                    Text("Off").tag(ReplayGainMode.off.rawValue)
-                    Text("By Track").tag(ReplayGainMode.track.rawValue)
-                    Text("By Album").tag(ReplayGainMode.album.rawValue)
+                Toggle(isOn: $matchSampleRate) {
+                    Text("Match sample rate")
+                    Text("Switch the device to each file’s own rate, so nothing is resampled. " +
+                         "Other sound may blip when the rate changes.")
                 }
-                Text("Evens out loudness between tracks using the files' ReplayGain tags. " +
-                     "\u{201C}By Album\u{201D} keeps an album's intended dynamics; changes apply " +
-                     "from the next track.")
-                    .font(.callout).foregroundStyle(.secondary)
+                Picker(selection: $replayGainMode) {
+                    Text("Off").tag(ReplayGainMode.off.rawValue)
+                    Text("Per Album").tag(ReplayGainMode.album.rawValue)
+                    Text("Per Track").tag(ReplayGainMode.track.rawValue)
+                } label: {
+                    Text("ReplayGain")
+                    Text("Evens out loudness, from the next song on. Adjusting volume means " +
+                         "output is no longer bit-perfect.")
+                }
             }
             Section("Streaming") {
-                Toggle("Report plays to the server", isOn: $scrobbleEnabled)
-                Text("Sends listens to the server (\"scrobbling\"), so play counts, " +
-                     "recently played and any connected scrobbler stay accurate.")
-                    .font(.callout).foregroundStyle(.secondary)
-                Toggle("Transcode on the server", isOn: $connection.transcodeEnabled)
-                    .onChange(of: connection.transcodeEnabled) { connection.persistTranscodePrefs() }
-                if connection.transcodeEnabled {
-                    Picker("Format", selection: $connection.transcodeFormat) {
-                        Text("MP3").tag("mp3")
-                        Text("Opus").tag("opus")
-                        Text("AAC").tag("aac")
+                Picker("Quality", selection: $connection.streamFormat) {
+                    Text("Original File").tag(String?.none)
+                    Divider()
+                    Text("Opus").tag(String?.some("opus"))
+                    Text("AAC").tag(String?.some("aac"))
+                    Text("MP3").tag(String?.some("mp3"))
+                }
+                if connection.streamFormat != nil {
+                    Picker("Maximum bitrate", selection: $connection.transcodeMaxBitRate) {
+                        ForEach([128, 192, 256, 320], id: \.self) { Text("\($0) kbps").tag($0) }
                     }
-                    .onChange(of: connection.transcodeFormat) { connection.persistTranscodePrefs() }
-                    Picker("Max Bitrate", selection: $connection.transcodeMaxBitRate) {
-                        Text("128 kbps").tag(128)
-                        Text("192 kbps").tag(192)
-                        Text("256 kbps").tag(256)
-                        Text("320 kbps").tag(320)
-                    }
-                    .onChange(of: connection.transcodeMaxBitRate) { connection.persistTranscodePrefs() }
-                } else {
-                    Text("Streaming original files.")
-                        .font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            Section("Server") {
+                Toggle(isOn: $scrobbleEnabled) {
+                    Text("Report plays to the server")
+                    Text("Keeps play counts, recently played and connected scrobblers up to date")
                 }
             }
         }
         .formStyle(.grouped)
-        .padding()
+        .fixedSize(horizontal: false, vertical: true)
         // Enumerate now, then re-enumerate on every device-list change so the
         // picker tracks connects/disconnects live while the pane is open.
         .task {

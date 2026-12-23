@@ -29,7 +29,7 @@ struct ScrubberBar: View {
     }
 
     private func time(_ seconds: TimeInterval, alignment: Alignment) -> some View {
-        Text(player.currentTrack == nil ? "–:––" : String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60))
+        Text(player.currentTrack == nil ? "–:––" : formatTime(seconds))
             .font(.geistMono(11))
             .foregroundStyle(.ink3)
             .fixedSize()

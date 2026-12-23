@@ -26,6 +26,9 @@ enum Palette {
     /// Marks audio beyond CD resolution.
     static let hiRes = dynamic(dark: 0xF5A524, light: 0xA65F00)
 
+    /// What went wrong.
+    static let danger = dynamic(dark: 0xFF6B6B, light: 0xC42B2B)
+
     private static func dynamic(dark: Int, light: Int, alpha: CGFloat = 1) -> NSColor {
         func color(_ hex: Int) -> NSColor {
             NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
@@ -52,6 +55,7 @@ extension ShapeStyle where Self == Color {
     static var pulse: Color { Color(nsColor: Palette.pulse) }
     static var onPulse: Color { Color(nsColor: Palette.onPulse) }
     static var hiRes: Color { Color(nsColor: Palette.hiRes) }
+    static var danger: Color { Color(nsColor: Palette.danger) }
 }
 
 /// The two weights the design uses, as the bundled fonts' instance names.
@@ -139,6 +143,8 @@ struct Badge: View {
 struct PillButtonStyle: ButtonStyle {
     enum Kind { case filled, outlined, playing }
     var kind: Kind = .outlined
+    /// As tall as a text field and as wide as there is room.
+    var isWide = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -146,7 +152,8 @@ struct PillButtonStyle: ButtonStyle {
             .font(.geist(13, .medium))
             .foregroundStyle(foreground)
             .padding(.horizontal, 14)
-            .frame(height: 28)
+            .frame(maxWidth: isWide ? .infinity : nil)
+            .frame(height: isWide ? 36 : 28)
             .background(background, in: Capsule())
             .overlay { if kind == .outlined { Capsule().strokeBorder(.outline) } }
             .contentShape(Capsule())

@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// The main window: the sidebar, and beside it the page with the queue next to
+/// The library in the main window: the sidebar, and beside it the page with the queue next to
 /// it and the player underneath.
 struct RootView: View {
     @Environment(AppModel.self) private var app
-    @Environment(ConnectionModel.self) private var connection
     @Environment(LibraryModel.self) private var library
     @Environment(PlayerModel.self) private var player
     @Environment(Navigator.self) private var navigator
@@ -19,7 +18,6 @@ struct RootView: View {
     /// User-resizable (via the grab strip on its leading edge).
     @AppStorage("queuePanelWidth") private var queueWidth = 296.0
     private static let queueWidthRange = 260.0...480.0
-    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
@@ -80,9 +78,6 @@ struct RootView: View {
                 .keyboardShortcut("f", modifiers: .command)
                 .hidden()
         }
-        .overlay {
-            if !isConnected { notConnectedOverlay }
-        }
         .overlay { if app.isQuickSearching { quickSearch } }
         // Playback failures (undecodable stream, dead server mid-track) were
         // recorded but never shown; surface them once, dismissably.
@@ -102,9 +97,6 @@ struct RootView: View {
         .task(id: navigator.album?.artworkKey) { await updateTint() }
         // Going elsewhere leaves the search; opening an album from it doesn't.
         .onChange(of: navigator.root) { searchText = "" }
-        .task {
-            await connection.refresh()
-        }
         // Drive section loading here rather than from each detail view's own
         // `.task`: the detail root view didn't reliably run its `.task` on
         // initial launch, which left the first screen blank.
@@ -123,11 +115,6 @@ struct RootView: View {
         case .starred: await library.loadStarredIfNeeded()
         case .playlist: break
         }
-    }
-
-    private var isConnected: Bool {
-        if case .connected = connection.state { return true }
-        return connection.isConfigured
     }
 
     private var queueVisible: Bool { showQueue && player.hasNowPlayingContent }
@@ -189,17 +176,5 @@ struct RootView: View {
                 .padding(.horizontal, 24).padding(.top, 72).padding(.bottom, 24)
         }
         .ignoresSafeArea()
-    }
-
-    private var notConnectedOverlay: some View {
-        ContentUnavailableView {
-            Label("Not Connected", systemImage: "antenna.radiowaves.left.and.right.slash")
-        } description: {
-            Text("Connect to your OpenSubsonic server to browse your library.")
-        } actions: {
-            Button("Open Settings…") { openSettings() }
-                .buttonStyle(.borderedProminent)
-        }
-        .background(.background)
     }
 }

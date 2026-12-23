@@ -13,7 +13,7 @@ enum SubsonicError: Error, Sendable, Equatable {
     /// Whether the error indicates the user must re-authenticate.
     var isAuthFailure: Bool {
         if case let .api(code, _) = self {
-            return code == 40 || code == 41 || code == 50
+            return [40, 41, 44, 50].contains(code)
         }
         return false
     }
@@ -35,11 +35,13 @@ enum SubsonicError: Error, Sendable, Equatable {
 
     var userMessage: String {
         switch self {
-        case .notConfigured: return "No server is configured. Open Settings to connect."
+        case .notConfigured: return "Sign in to your server first."
         case .invalidURL: return "The server address is not a valid URL."
         case let .transport(message): return "Could not reach the server: \(message)"
         case let .http(status): return "The server returned HTTP \(status)."
         case let .decoding(message): return "Unexpected response from the server: \(message)"
+        case .api(code: 40, _): return "Wrong username or password."
+        case .api(code: 44, _): return "The server doesn’t know this API key."
         case let .api(code, message): return "Server error \(code): \(message)"
         }
     }
