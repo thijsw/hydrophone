@@ -3,8 +3,8 @@ import SwiftUI
 /// A selectable data column in the track list. The now-playing indicator and
 /// favorite-star columns are always present (fixed-width affordances); these are
 /// the content columns each call site opts into explicitly.
-enum TrackColumn {
-    case number, title, artist, album, genre, quality, time
+enum TrackColumn: String {
+    case number, title, artist, album, genre, quality, plays, time
 
     struct Widths {
         let initial: CGFloat
@@ -12,17 +12,7 @@ enum TrackColumn {
         let max: CGFloat
     }
 
-    var id: String {
-        switch self {
-        case .number: "number"
-        case .title: "title"
-        case .artist: "artist"
-        case .album: "album"
-        case .genre: "genre"
-        case .quality: "quality"
-        case .time: "time"
-        }
-    }
+    var id: String { rawValue }
     var header: String {
         switch self {
         case .number: "#"
@@ -31,6 +21,7 @@ enum TrackColumn {
         case .album: "Album"
         case .genre: "Genre"
         case .quality: "Quality"
+        case .plays: "Plays"
         case .time: "Time"
         }
     }
@@ -41,8 +32,9 @@ enum TrackColumn {
         case .artist: Widths(initial: 170, min: 80, max: 10_000)
         case .album: Widths(initial: 170, min: 80, max: 10_000)
         case .genre: Widths(initial: 100, min: 60, max: 400)
-        case .quality: Widths(initial: 78, min: 64, max: 110)
-        case .time: Widths(initial: 54, min: 54, max: 80)
+        case .quality: Widths(initial: 88, min: 84, max: 120)
+        case .plays: Widths(initial: 64, min: 56, max: 90)
+        case .time: Widths(initial: 64, min: 58, max: 90)
         }
     }
     /// Cell/header text alignment: numbers center (they share the column
@@ -50,8 +42,21 @@ enum TrackColumn {
     var alignment: NSTextAlignment {
         switch self {
         case .number: .center
-        case .time: .right
+        case .plays, .time: .right
         default: .left
+        }
+    }
+
+    func text(of song: Song) -> String {
+        switch self {
+        case .number: song.track.map(String.init) ?? ""
+        case .title: song.title
+        case .artist: song.artist ?? "—"
+        case .album: song.album ?? "—"
+        case .genre: song.displayGenre ?? "—"
+        case .quality: song.formatLabel ?? ""
+        case .plays: song.playCount.map(String.init) ?? ""
+        case .time: formatTime(song.duration)
         }
     }
 }

@@ -1,25 +1,21 @@
 import SwiftUI
 
-/// Slim accent scrubber with elapsed/total captions beneath, shared by the Now
-/// Playing panel and the menu-bar panel. The scrub position is held locally
-/// while dragging; the player seeks once on release.
+/// Elapsed time, scrubber, total time. The scrub position is held locally while
+/// dragging; the player seeks once on release.
 struct ScrubberBar: View {
     @Environment(PlayerModel.self) private var player
     @State private var scrubValue: Double?
 
+    private var position: Double { scrubValue ?? player.position }
+
     var body: some View {
-        VStack(spacing: 0) {
+        HStack(spacing: 10) {
+            time(position, alignment: .trailing)
             SlimSlider(
-                value: Binding(
-                    get: { scrubValue ?? player.position },
-                    set: { scrubValue = $0 }
-                ),
+                value: Binding(get: { position }, set: { scrubValue = $0 }),
                 range: 0...max(player.duration, 1),
-                fill: .accentColor,
-                trackHeight: 5,
-                thumbSize: 12,
-                accessibilityValueText:
-                    "\(formatTime(scrubValue ?? player.position)) of \(formatTime(player.duration))"
+                activeFill: .pulse,
+                accessibilityValueText: "\(formatTime(position)) of \(formatTime(player.duration))"
             ) { editing in
                 if !editing, let value = scrubValue {
                     player.seek(to: value)
@@ -27,16 +23,16 @@ struct ScrubberBar: View {
                 }
             }
             .accessibilityLabel("Playback position")
-
-            HStack {
-                Text(formatTime(scrubValue ?? player.position))
-                Spacer()
-                Text(formatTime(player.duration))
-            }
-            .font(.caption)
-            .monospacedDigit()
-            .foregroundStyle(.tertiary)
-            .padding(.top, 2)
+            time(player.duration, alignment: .leading)
         }
+        .disabled(player.currentTrack == nil)
+    }
+
+    private func time(_ seconds: TimeInterval, alignment: Alignment) -> some View {
+        Text(player.currentTrack == nil ? "–:––" : String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60))
+            .font(.geistMono(11))
+            .foregroundStyle(.ink3)
+            .fixedSize()
+            .frame(minWidth: 34, alignment: alignment)
     }
 }

@@ -1,14 +1,17 @@
 import SwiftUI
 
-/// The iTunes-style sidebar: a Library section and a Playlists section with
-/// create / rename / delete.
+/// Home, the library's sections and the playlists (create / rename / delete),
+/// with the server at the bottom.
 struct SidebarView: View {
     @Binding var selection: SidebarSelection?
     /// Called when the already-selected row is clicked again — RootView pops
     /// back to the section root (dismisses an open album).
     var onReselect: () -> Void = {}
     @Environment(LibraryModel.self) private var library
+    /// Color of the open album, shining through the top.
+    var tint: Color?
     @Environment(AppModel.self) private var app
+    @Environment(\.openSettings) private var openSettings
 
     @State private var showNewPlaylist = false
     @State private var newName = ""
@@ -17,14 +20,14 @@ struct SidebarView: View {
     @State private var deleting: Playlist?
     @State private var dropTargetID: String?
 
-    /// The asset red for the row icons (red icons over the neutral-gray
-    /// selection pill, per the iTunes reference — see `rowBackground`).
+    /// Icons carry the accent; the selection stays neutral (`rowBackground`).
     private let iconColor = Color("AccentColor")
 
     var body: some View {
         List(selection: $selection) {
+            libraryItem("Home", "house", .home)
+
             Section("Library") {
-                libraryItem("Home", "house", .home)
                 libraryItem("Albums", "square.stack", .albums)
                 libraryItem("Artists", "music.mic", .artists)
                 libraryItem("Songs", "music.note.list", .songs)
@@ -59,9 +62,15 @@ struct SidebarView: View {
         }
         .background(ListSelectionHighlightDisabler())
         .background(ListReselectMonitor(onReselect: onReselect))
-        .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
-        // Drop the automatic sidebar-toggle (we want the sidebar always visible).
-        .toolbar(removing: .sidebarToggle)
+        .safeAreaInset(edge: .bottom, spacing: 0) { serverButton }
+        .background(alignment: .top) {
+            if let tint {
+                LinearGradient(colors: [tint.opacity(0.3), .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 252)
+                    .ignoresSafeArea()
+            }
+        }
+        .navigationSplitViewColumnWidth(min: 190, ideal: 212, max: 320)
         .task(id: library.epoch) {
             await library.loadPlaylistsIfNeeded()
         }
@@ -97,7 +106,7 @@ struct SidebarView: View {
             Button("Delete", role: .destructive) {
                 let id = playlist.id
                 Task { await library.deletePlaylist(id: id) }
-                if selection == .playlist(id: id) { selection = .albums }
+                app.navigator.forget(.playlist(id: id))
             }
             Button("Cancel", role: .cancel) {}
         } message: { playlist in
@@ -107,8 +116,9 @@ struct SidebarView: View {
 
     @ViewBuilder
     private func playlistRow(_ playlist: Playlist) -> some View {
-        Label(playlist.name, systemImage: "music.note.list")
-            .listItemTint(.fixed(iconColor))
+        Text(playlist.name)
+            .fontWeight(selection == .playlist(id: playlist.id) ? .medium : .regular)
+            .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .tag(SidebarSelection.playlist(id: playlist.id))
@@ -141,7 +151,7 @@ struct SidebarView: View {
     @ViewBuilder
     private func libraryItem(_ title: String, _ symbol: String, _ tag: SidebarSelection) -> some View {
         Label {
-            Text(title)
+            Text(title).fontWeight(selection == tag ? .medium : .regular)
         } icon: {
             Image(systemName: symbol)
         }
@@ -153,23 +163,39 @@ struct SidebarView: View {
     }
 
     /// The selection pill is drawn HERE (the system's is suppressed via
-    /// `ListSelectionHighlightDisabler`) in Music's neutral gray — red icons
-    /// over a gray pill, per the iTunes reference — with the standard
+    /// `ListSelectionHighlightDisabler`) as a neutral fill, with the standard
     /// sidebar-pill insets rather than edge-to-edge.
     @ViewBuilder
     private func rowBackground(selected: Bool, dropTarget: Bool) -> some View {
         if dropTarget {
             pill(iconColor.opacity(0.25))
         } else if selected {
-            pill(Color(nsColor: .unemphasizedSelectedContentBackgroundColor))
+            pill(.primary.opacity(0.08))
         }
     }
 
     private func pill(_ color: Color) -> some View {
-        RoundedRectangle(cornerRadius: 5)
+        RoundedRectangle(cornerRadius: 8)
             .fill(color)
             .padding(.horizontal, 10)
             .padding(.vertical, 1)
+    }
+
+    /// Which library this is; opens Settings.
+    private var serverButton: some View {
+        Button { openSettings() } label: {
+            Label {
+                Text(URL(string: app.connection.serverAddress)?.host() ?? "No Server").lineLimit(1)
+            } icon: {
+                Image(systemName: "server.rack").foregroundStyle(iconColor)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 18)
+        .frame(height: 40)
+        .help("Server Settings")
     }
 
     private var renamingBinding: Binding<Bool> {

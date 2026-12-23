@@ -568,6 +568,7 @@ extension PlaybackService {
             Self.log.error("set output device failed: \(status)")
         } else {
             appliedDeviceID = dev
+            emit(.outputChanged(name: AudioOutputDevices.name(of: dev)))
             matchDeviceRateIfEnabled()
         }
     }

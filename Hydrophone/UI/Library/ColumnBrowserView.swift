@@ -130,6 +130,7 @@ struct ColumnBrowserView: View {
                 }
             }
             .listStyle(.plain)
+            .scrollContentBackground(.hidden)
         }
         .frame(maxWidth: .infinity)
     }

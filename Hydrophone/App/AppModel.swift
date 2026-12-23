@@ -17,6 +17,9 @@ final class AppModel {
     /// Server connection + authentication state.
     let connection: ConnectionModel
 
+    /// Where the main window is; the menus go back and forward through it.
+    let navigator = Navigator()
+
     /// Bumped by File → New Playlist (⌘N); the sidebar observes it and opens
     /// its New Playlist prompt (a counter so repeat requests always fire).
     private(set) var newPlaylistRequests = 0
@@ -25,8 +28,8 @@ final class AppModel {
         newPlaylistRequests += 1
     }
 
-    /// Bumped by Controls → Show Album in Library (⇧⌘L) and the panel's
-    /// album line; RootView resolves the current track's album and opens it.
+    /// Bumped by Controls → Show Album in Library (⇧⌘L) and the player
+    /// bar's cover; RootView resolves the current track's album and opens it.
     private(set) var showCurrentAlbumRequests = 0
 
     func requestShowCurrentAlbum() {
@@ -155,9 +158,10 @@ final class AppModel {
         if credentials is KeychainCredentialStore { URLCache.removeLegacyStore() }
 
         // Another server or account: nothing loaded or queued exists there.
-        connection.onAccountChange = { [library, player] in
+        connection.onAccountChange = { [library, player, navigator] in
             player.clearAll()
             library.reset()
+            navigator.reset()
         }
 
         // Give the shared artwork cache access to the authenticated client, and

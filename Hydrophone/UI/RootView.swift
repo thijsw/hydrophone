@@ -1,125 +1,78 @@
 import SwiftUI
 
-/// The main window shell: a NavigationSplitView with the iTunes-style sidebar,
-/// a content detail area, and a persistent now-playing bar pinned to the
-/// bottom.
+/// The main window: the sidebar, and beside it the page with the queue next to
+/// it and the player underneath.
 struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(ConnectionModel.self) private var connection
     @Environment(LibraryModel.self) private var library
     @Environment(PlayerModel.self) private var player
+    @Environment(Navigator.self) private var navigator
 
-    // Persisted across launches so the app reopens on the last-used section.
-    // @AppStorage (not @SceneStorage) so it restores regardless of the system's
-    // window-restoration setting; the app is effectively single-window.
-    @AppStorage("sidebarSelection") private var selectionRaw = SidebarSelection.albums.rawValue
     @State private var searchText = ""
-    /// Programmatic focus for the sidebar search field (⌘F).
+    /// Programmatic focus for the search field (⌘F).
     @State private var searchPresented = false
-    /// In-place navigation (opened album, artist hand-off) — no NavigationStack.
-    @State private var navigator = Navigator()
-    @AppStorage("showUpNext") private var showUpNext = false
-    /// User-resizable Now Playing panel width (via the grab strip on its
-    /// leading edge), persisted across launches.
-    @AppStorage("nowPlayingPanelWidth") private var panelWidth = 344.0
-    private static let panelWidthRange = 300.0...560.0
+    @State private var columnVisibility = NavigationSplitViewVisibility.all
+    /// Color of the open album's cover.
+    @State private var tint: Color?
+    @AppStorage("showUpNext") private var showQueue = false
+    /// User-resizable (via the grab strip on its leading edge).
+    @AppStorage("queuePanelWidth") private var queueWidth = 296.0
+    private static let queueWidthRange = 260.0...480.0
     @Environment(\.openSettings) private var openSettings
 
-    private var selection: SidebarSelection? { SidebarSelection(rawValue: selectionRaw) }
-
     var body: some View {
-        // The now-playing experience lives in the window's real unified toolbar
-        // (see HydrophoneApp's window/toolbar style): transport leading, the
-        // now-playing display centered, volume + panel toggle trailing; search
-        // sits in the sidebar. Using the native toolbar — rather than a custom
-        // bar drawn above the split view — means window dragging, traffic
-        // lights, resize and full-screen are all handled by the system.
-        // columnVisibility is pinned to .all: the sidebar is permanently
-        // visible by design (the toggle is removed below), and leaving the
-        // visibility "automatic" let the split view re-evaluate it while the
-        // inspector opens/closes — briefly collapsing and restoring the
-        // sidebar, which read as the whole window jumping.
-        NavigationSplitView(columnVisibility: .constant(.all)) {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             SidebarView(selection: Binding(
-                get: { selection },
-                set: { selectionRaw = ($0 ?? .albums).rawValue }
-            ), onReselect: {
-                // Re-clicking the current section returns to its root — the
-                // tap-current-tab-pops convention. Different-row clicks are
-                // handled by the selectionRaw observer below.
-                navigator.album = nil
-            })
+                get: { navigator.section },
+                set: { if let section = $0 { open(section) } }
+            ), onReselect: { open(navigator.section) }, tint: tint)
         } detail: {
-            // The Now Playing panel is a width-animated trailing pane INSIDE
-            // the detail column — deliberately NOT `.inspector` (which shoves
-            // the sidebar off-screen during its insertion; verified
-            // frame-by-frame) — and it opens BELOW the toolbar, so the
-            // toolbar's layout is entirely untouched by the toggle: nothing
-            // up there needs to move, and NSToolbar re-layout (which snaps,
-            // never animates) is never triggered. The pane and the detail
-            // column redistribute in one SwiftUI animation.
             VStack(spacing: 0) {
-                // The pinned hairline is the toolbar's bottom border — and it
-                // keeps scrollable content from extending up under the (fully
-                // transparent) toolbar: scroll views only underlap a safe-area
+                // This line keeps scrolling content from running up under the
+                // transparent toolbar: scroll views only underlap a safe-area
                 // edge they sit flush against, and without a NavigationStack
-                // there's no scroll-edge material to blur what pokes through.
-                Divider()
+                // nothing would blur what pokes through.
+                Rectangle().fill(navigator.album == nil ? .hairline : .clear).frame(height: 1)
+                // The queue is a pane INSIDE the detail column, deliberately
+                // NOT `.inspector`, which shoves the sidebar and the toolbar
+                // around while it opens.
                 HStack(spacing: 0) {
-                    detail
-                        .frame(maxWidth: .infinity)
-                    if showUpNext && nowPlayingAvailable {
-                        Divider()
-                        NowPlayingPanel()
-                            .frame(width: panelWidth.clamped(to: Self.panelWidthRange))
+                    detail.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    if queueVisible {
+                        Rectangle().fill(.hairline).frame(width: 1)
+                        QueuePanel()
+                            .frame(width: queueWidth.clamped(to: Self.queueWidthRange))
                             .transition(.move(edge: .trailing))
-                            // The grab strip straddles the divider; width
-                            // changes don't animate (the animation below is
-                            // keyed on visibility only), so dragging is live.
                             .overlay(alignment: .leading) {
-                                PanelResizeHandle(width: $panelWidth, range: Self.panelWidthRange)
+                                PanelResizeHandle(width: $queueWidth, range: Self.queueWidthRange)
                                     .offset(x: -5)
                             }
                     }
                 }
-                .animation(.easeInOut(duration: 0.22),
-                           value: showUpNext && nowPlayingAvailable)
+                // Keyed on visibility only, so resizing stays live.
+                .animation(.easeInOut(duration: 0.22), value: queueVisible)
                 .clipped()
+                PlayerBar(showQueue: $showQueue)
             }
+            .background(alignment: .top) { pageBackground }
         }
+        .toolbarBackground(.hidden, for: .windowToolbar)
         .toolbar {
-            // NOTE: SwiftUI on macOS cannot host custom toolbar items in the
-            // strip above the sidebar (attaching them to the sidebar column
-            // breaks the toolbar layout; .automatic there even drops the whole
-            // NSToolbar) — so the transport leads the detail column, right
-            // beside the sidebar divider, as close to the traffic lights as
-            // the framework allows.
-            // Breathing room at both toolbar ends nudges the transport and
-            // volume clusters toward the center.
             ToolbarItem(placement: .navigation) {
-                TransportControls()
-                    .padding(.leading, 16)
-            }
-            ToolbarItem(placement: .principal) {
-                NowPlayingDisplay()
-            }
-            ToolbarItem(placement: .primaryAction) {
-                HStack(spacing: 14) {
-                    VolumeControl()
-                    Button { withAnimation { showUpNext.toggle() } } label: {
-                        Label("Now Playing", systemImage: "list.bullet.rectangle")
-                    }
-                    .help(showUpNext ? "Hide Now Playing" : "Show Now Playing")
-                    .disabled(!nowPlayingAvailable)
+                ControlGroup {
+                    Button { navigator.goBack() } label: { Label("Back", systemImage: "chevron.left") }
+                        .disabled(!navigator.canGoBack)
+                        .help("Back")
+                    Button { navigator.goForward() } label: { Label("Forward", systemImage: "chevron.right") }
+                        .disabled(!navigator.canGoForward)
+                        .help("Forward")
                 }
-                .padding(.trailing, 16)
+                .controlGroupStyle(.navigation)
             }
         }
-        // In the sidebar (Music-style): a fixed, always-expanded field that
-        // can't collapse into an icon or hop between columns the way the
-        // toolbar placement did when the inspector squeezed the detail area.
         .searchable(text: $searchText, isPresented: $searchPresented,
-                    placement: .sidebar, prompt: "Search")
+                    placement: .toolbar, prompt: "Search library")
         // ⌘F focuses the search field — a hidden shortcut button, since
         // .searchable has no command-level focus hook.
         .background {
@@ -140,25 +93,19 @@ struct RootView: View {
         } message: {
             Text(player.lastError ?? "")
         }
-        .environment(navigator)
-        // Switching sections or typing a query leaves the opened album.
-        // (Clearing the query keeps it — "Show Album in Library" clears any
-        // active search while opening the current track's album.)
-        .onChange(of: selectionRaw) { navigator.album = nil }
-        .onChange(of: library.epoch) { navigator.album = nil }
+        // Typing a query leaves the opened album; clearing it doesn't, as
+        // "Show Album in Library" clears a search while opening the album.
         .onChange(of: searchText) { _, query in
-            if !query.isEmpty { navigator.album = nil }
+            if !query.isEmpty, navigator.album != nil { navigator.closeAlbum() }
         }
-        // Controls-menu requests (Go to Time…, Show Album in Library) live in
+        .task(id: navigator.album?.artworkKey) { await updateTint() }
+        // The request to show the current album (menu, player bar) lives in
         // their own modifier — inlining them here pushed body past what the
         // type-checker resolves in reasonable time.
-        .modifier(CurrentTrackCommands(searchText: $searchText, navigator: navigator))
-        // Search hands an artist off to the Artists section.
+        .modifier(CurrentTrackCommands(searchText: $searchText))
+        // Opening an artist from search leaves the search.
         .onChange(of: navigator.pendingArtist) { _, artist in
-            if artist != nil {
-                selectionRaw = SidebarSelection.artists.rawValue
-                searchText = ""
-            }
+            if artist != nil { searchText = "" }
         }
         .task {
             await connection.refresh()
@@ -167,19 +114,19 @@ struct RootView: View {
         // `.task`: the detail root view didn't reliably run its `.task` on
         // initial launch, which left the first screen blank.
         // Also on a library reset, i.e. after connecting to another server.
-        .task(id: "\(library.epoch)-\(selectionRaw)") {
-            await load(selection)
+        .task(id: "\(library.epoch)-\(navigator.section.rawValue)") {
+            await load(navigator.section)
         }
     }
 
-    private func load(_ selection: SidebarSelection?) async {
-        switch selection {
+    private func load(_ section: SidebarSelection) async {
+        switch section {
         case .home: await library.loadHomeIfNeeded()
         case .albums: await library.loadAlbumsIfNeeded()
         case .artists: await library.loadArtistsIfNeeded()
         case .songs: await library.loadSongsIfNeeded()
         case .favorites: await library.loadStarredIfNeeded()
-        case .playlist, nil: break
+        case .playlist: break
         }
     }
 
@@ -188,34 +135,59 @@ struct RootView: View {
         return connection.isConfigured
     }
 
-    private var nowPlayingAvailable: Bool { player.hasNowPlayingContent }
+    private var queueVisible: Bool { showQueue && player.hasNowPlayingContent }
+
+    /// Going to a section also leaves the search.
+    private func open(_ section: SidebarSelection) {
+        searchText = ""
+        navigator.open(section)
+    }
+
+    private func updateTint() async {
+        guard let album = navigator.album else {
+            withAnimation { tint = nil }
+            return
+        }
+        let color = await ArtworkCache.shared.tint(of: album)
+        if Task.isCancelled { return }
+        withAnimation { tint = color.map { Color(nsColor: $0) } }
+    }
+
+    private var pageBackground: some View {
+        ZStack(alignment: .top) {
+            Color.page
+            if let tint {
+                LinearGradient(colors: [tint.opacity(0.22), .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 330)
+            }
+        }
+        .ignoresSafeArea()
+    }
 
     @ViewBuilder
     private var detail: some View {
-        // An opened album renders in place of the current section (with its
-        // own inline Back link); search results sit under that.
+        // An opened album covers the current section or search.
         if let album = navigator.album {
             AlbumDetailView(album: album)
         } else if !searchText.isEmpty {
             SearchResultsView(query: searchText)
         } else {
-            switch selection {
+            switch navigator.section {
             case .home: HomeView()
             case .albums: AlbumsView()
             case .artists: ArtistsView()
             case .songs: SongsView()
             case .favorites: FavoritesView()
             case let .playlist(id): PlaylistDetailView(playlistID: id)
-            case nil: ContentUnavailableView("Select an item", systemImage: "music.note")
             }
         }
     }
 
-    /// Handler for Show Album in Library (⇧⌘L / the panel's album line). A
+    /// Handler for Show Album in Library (⇧⌘L / the player bar's cover). A
     /// separate modifier to keep RootView.body type-checkable.
     private struct CurrentTrackCommands: ViewModifier {
         @Binding var searchText: String
-        let navigator: Navigator
+        @Environment(Navigator.self) private var navigator
         @Environment(AppModel.self) private var app
         @Environment(PlayerModel.self) private var player
         @Environment(LibraryModel.self) private var library

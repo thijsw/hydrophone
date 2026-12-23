@@ -3,9 +3,8 @@ import AppKit
 
 /// The app's single track list, used everywhere (Songs, album/genre/playlist
 /// detail, favorites, search). A thin SwiftUI wrapper over the AppKit-backed
-/// `MusicTrackTable`, which provides Music-faithful behavior: edge-to-edge
-/// stripes, double-click-to-play, Return-to-play, a now-playing speaker column,
-/// click-to-sort headers, drag-to-playlist, and a favorite column. Supplying
+/// `MusicTrackTable`: double-click-to-play, Return-to-play, a now-playing
+/// indicator, click-to-sort headers, drag-to-playlist, and a favorite column. Supplying
 /// `onMovePlaylist`/`onRemoveFromPlaylist` switches it to playlist mode (no
 /// sorting; the context menu offers reorder + remove).
 struct TrackTableView: View {
@@ -23,6 +22,9 @@ struct TrackTableView: View {
     /// Disc → subtitle; non-nil opts into disc group headers on multi-disc
     /// content (the album page passes this).
     var discHeaders: [Int: String]?
+
+    /// Show every row at once, for a table inside a scrolling page.
+    var fitsContent = false
 
     @Environment(AppModel.self) private var app
     @Environment(LibraryModel.self) private var library
@@ -47,6 +49,8 @@ struct TrackTableView: View {
             columns: columns,
             discHeaders: discHeaders,
             nowPlayingID: player.currentTrack?.id,
+            isPlaying: player.isPlaying,
+            fitsContent: fitsContent,
             starSignature: library.starSignature,
             selection: $selection,
             isFavorite: { library.isStarred($0) },
@@ -55,6 +59,7 @@ struct TrackTableView: View {
             onToggleFavorite: { song in toggleStar([song.id], star: !library.isStarred(song)) },
             makeMenu: { displayed, indices in buildMenu(displayed, indices) }
         )
+        .padding(.horizontal, 12)
         .sheet(item: $infoSong) { song in
             TrackInfoView(song: song)
         }
@@ -83,7 +88,7 @@ struct TrackTableView: View {
             player.play(tracks: displayed, startAt: indices.min() ?? 0)
         })
         menu.addItem(ClosureMenuItem(title: "Play Next") { player.playNext(chosen) })
-        menu.addItem(ClosureMenuItem(title: "Add to Up Next") { player.enqueue(chosen) })
+        menu.addItem(ClosureMenuItem(title: "Add to Queue") { player.enqueue(chosen) })
         menu.addItem(.separator())
 
         menu.addItem(addToPlaylistItem(chosen))

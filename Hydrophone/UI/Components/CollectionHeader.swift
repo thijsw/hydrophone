@@ -1,19 +1,26 @@
 import SwiftUI
 
-/// Play + Shuffle buttons for a collection header (album/playlist detail).
+/// Play + Shuffle for a collection (album, playlist). While one of its tracks
+/// is on, Play turns into a lit Pause.
 struct PlayShuffleButtons: View {
     let tracks: [Song]
     @Environment(PlayerModel.self) private var player
 
-    var body: some View {
-        Button {
-            player.play(tracks: tracks)
-        } label: { Label("Play", systemImage: "play.fill") }
-        .disabled(tracks.isEmpty)
+    private var isPlaying: Bool {
+        guard player.isPlaying, let current = player.currentTrack?.id else { return false }
+        return tracks.contains { $0.id == current }
+    }
 
-        Button {
-            player.play(tracks: tracks.shuffled())
-        } label: { Label("Shuffle", systemImage: "shuffle") }
+    var body: some View {
+        Group {
+            Button(isPlaying ? "Pause" : "Play") {
+                if isPlaying { player.togglePlayPause() } else { player.play(tracks: tracks) }
+            }
+            .buttonStyle(PillButtonStyle(kind: isPlaying ? .playing : .filled))
+
+            Button("Shuffle") { player.play(tracks: tracks.shuffled()) }
+                .buttonStyle(PillButtonStyle())
+        }
         .disabled(tracks.isEmpty)
     }
 }

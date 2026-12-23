@@ -31,6 +31,10 @@ struct Song: Identifiable, Codable, Sendable, Hashable {
     /// OpenSubsonic loudness tags, carried through by Navidrome when the
     /// files are tagged. Drives volume normalization (see ReplayGainMode).
     var replayGain: ReplayGainInfo?
+    var playCount: Int?
+    /// OpenSubsonic; servers send 0 for lossy files' bit depth.
+    var bitDepth: Int?
+    var samplingRate: Int?
 
     var isStarred: Bool { starred != nil }
     /// Genre for display, preferring the legacy field, then the OpenSubsonic array.
@@ -42,12 +46,35 @@ struct Song: Identifiable, Codable, Sendable, Hashable {
         "flac", "alac", "wav", "aif", "aiff", "ape", "dsf", "dff", "wv", "shn"
     ]
 
+    var isLossless: Bool {
+        suffix.map { Self.losslessSuffixes.contains($0.lowercased()) } ?? false || (bitDepth ?? 0) > 0
+    }
+
+    /// "16/44.1": bit depth and sample rate, for lossless files.
+    var resolutionLabel: String? {
+        guard isLossless, let bitDepth, bitDepth > 0, let samplingRate, samplingRate > 0 else { return nil }
+        let rate = (Double(samplingRate) / 1000).formatted(.number.precision(.fractionLength(0...1))
+            .locale(Locale(identifier: "en_US_POSIX")))
+        return "\(bitDepth)/\(rate)"
+    }
+
+    /// Beyond CD resolution.
+    var isHiRes: Bool { isLossless && ((bitDepth ?? 0) > 16 || (samplingRate ?? 0) > 48_000) }
+
+    /// The one label a list has room for: the resolution where it's special,
+    /// the format or bit rate otherwise.
+    var formatLabel: String? { isHiRes ? resolutionLabel ?? qualityLabel : qualityLabel }
+
     /// Short encoding label for quality-minded listeners: the format name for
     /// lossless files ("FLAC", "AIFF"), the bit rate for lossy ones
     /// ("320 kbps"), the bare suffix as a fallback.
     var qualityLabel: String? {
-        if let suffix = suffix?.lowercased(), Self.losslessSuffixes.contains(suffix) {
-            return suffix == "aif" ? "AIFF" : suffix.uppercased()
+        if isLossless, let suffix = suffix?.lowercased() {
+            switch suffix {
+            case "aif": return "AIFF"
+            case "m4a", "mp4": return "ALAC"
+            default: return suffix.uppercased()
+            }
         }
         if let bitRate, bitRate > 0 { return "\(bitRate) kbps" }
         return suffix?.uppercased()
@@ -55,16 +82,13 @@ struct Song: Identifiable, Codable, Sendable, Hashable {
 
     /// Sort key for the Quality column: lossless above any lossy bit rate.
     var qualityRank: Int {
-        if let suffix = suffix?.lowercased(), Self.losslessSuffixes.contains(suffix) {
-            return 100_000 + (bitRate ?? 0)
-        }
-        return bitRate ?? 0
+        (isLossless ? 100_000 : 0) + (bitRate ?? 0)
     }
 
     enum CodingKeys: String, CodingKey {
         case id, title, artist, artistId, album, albumId, coverArt, duration
         case track, discNumber, year, genre, genres, bitRate, suffix, contentType, size, starred
-        case replayGain
+        case replayGain, playCount, bitDepth, samplingRate
     }
 }
 

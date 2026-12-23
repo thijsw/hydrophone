@@ -1,10 +1,7 @@
 import SwiftUI
 
 /// Compact Now Playing panel shown from the menu-bar item (window style),
-/// sharing the main window's PlayerModel and the design language of the
-/// Now Playing inspector: slim accent scrubber with elapsed/total times, and
-/// a transport row with the accent-filled play circle flanked by shuffle and
-/// repeat toggles.
+/// sharing the main window's PlayerModel, scrubber and transport row.
 struct MenuBarPanel: View {
     @Environment(PlayerModel.self) private var player
 
@@ -24,11 +21,9 @@ struct MenuBarPanel: View {
                 .padding(.top, 1)
 
             ScrubberBar()
-                .disabled(player.currentTrack == nil)
                 .padding(.top, 10)
 
-            TransportCluster(size: .compact)
-                .disabled(player.currentTrack == nil)
+            TransportCluster()
                 .padding(.top, 8)
         }
         .padding(16)

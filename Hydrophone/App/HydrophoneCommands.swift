@@ -25,12 +25,14 @@ struct HydrophoneCommands: Commands {
         }
 
         CommandGroup(after: .sidebar) {
-            // The set goes through withAnimation so ⌘U opens the panel as one
-            // coordinated layout pass (same as the LCD/toolbar toggles).
-            Toggle("Show Now Playing", isOn: Binding(
-                get: { showUpNext },
-                set: { newValue in withAnimation { showUpNext = newValue } }
-            ))
+            Button("Back") { app.navigator.goBack() }
+                .keyboardShortcut("[", modifiers: .command)
+                .disabled(!app.navigator.canGoBack)
+            Button("Forward") { app.navigator.goForward() }
+                .keyboardShortcut("]", modifiers: .command)
+                .disabled(!app.navigator.canGoForward)
+            Divider()
+            Toggle("Show Queue", isOn: $showUpNext)
                 .keyboardShortcut("u", modifiers: .command)
                 .disabled(!app.player.hasNowPlayingContent)
             Toggle("Show Column Browser", isOn: $showColumnBrowser)

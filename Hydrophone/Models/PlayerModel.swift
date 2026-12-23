@@ -22,6 +22,8 @@ final class PlayerModel {
     var position: TimeInterval = 0
     var duration: TimeInterval = 0
     private(set) var lastError: String?
+    /// Known once the engine has opened a device.
+    private(set) var outputDeviceName: String?
 
     var repeatMode: RepeatMode = .off {
         didSet { syncSuccessor() }
@@ -46,7 +48,7 @@ final class PlayerModel {
     /// Playing as far as the user is concerned: audio is on, or on its way.
     var isPlaying: Bool { state == .playing || state == .buffering }
 
-    /// Whether the Now Playing panel has anything to show (gates its toggles).
+    /// Whether the queue panel has anything to show (gates its toggles).
     var hasNowPlayingContent: Bool { currentTrack != nil || !upNext.isEmpty }
 
     /// Upcoming tracks after the current one (the visible "Up Next").
@@ -421,6 +423,8 @@ extension PlayerModel {
             gaplessAdvance(to: token)
         case let .wantNext(token):
             provideNext(after: token)
+        case let .outputChanged(name):
+            outputDeviceName = name
         case .ended:
             state = .stopped
             publishNowPlaying()

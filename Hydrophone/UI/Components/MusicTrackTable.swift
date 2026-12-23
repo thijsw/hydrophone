@@ -57,10 +57,9 @@ enum TrackTableRow: Equatable {
 }
 
 /// AppKit `NSTableView`-backed track list — the single track view used across the
-/// app — giving the Music behaviours SwiftUI can't combine: edge-to-edge
-/// alternating stripes, **double-click-to-play**, reliable multi-selection,
-/// click-to-sort headers, drag-to-playlist, a now-playing **speaker** column,
-/// and a favorite column.
+/// app — giving the behaviors SwiftUI can't combine: **double-click-to-play**,
+/// reliable multi-selection, click-to-sort headers, drag-to-playlist, a
+/// now-playing indicator and a favorite column.
 struct MusicTrackTable: NSViewRepresentable {
     var tracks: [Song]
     var sortable: Bool = true
@@ -85,6 +84,9 @@ struct MusicTrackTable: NSViewRepresentable {
         }
     }
     var nowPlayingID: String?
+    var isPlaying = false
+    /// Show every row at once and leave scrolling to the page around the table.
+    var fitsContent = false
     /// Star state as data (`LibraryModel.starSignature`): `isFavorite` runs
     /// after body evaluation, invisible to @Observable — this re-renders.
     var starSignature: Int = 0
@@ -131,7 +133,7 @@ struct MusicTrackTable: NSViewRepresentable {
         func reloadIfNeeded() {
             var sig = parent.tracks.map(\.id)
             sig.append("sort:\(sortKey ?? "")\(ascending)")
-            sig.append("np:\(parent.nowPlayingID ?? "")")
+            sig.append("np:\(parent.nowPlayingID ?? "")\(parent.isPlaying)")
             sig.append("discs:" + (parent.discHeadersSignature ?? "off"))
             sig.append("stars:\(parent.starSignature)")
             sig.append(contentsOf: parent.tracks.map { parent.isFavorite($0) ? "1" : "0" })
@@ -181,6 +183,7 @@ struct MusicTrackTable: NSViewRepresentable {
                 case "album": result = text(lhs.album, rhs.album)
                 case "genre": result = text(lhs.displayGenre, rhs.displayGenre)
                 case "quality": result = lhs.qualityRank < rhs.qualityRank
+                case "plays": result = (lhs.playCount ?? 0) < (rhs.playCount ?? 0)
                 case "time": result = (lhs.duration ?? 0) < (rhs.duration ?? 0)
                 default: result = text(lhs.title, rhs.title)
                 }
@@ -241,12 +244,11 @@ struct MusicTrackTable: NSViewRepresentable {
             case "indicator":
                 return indicatorCell(for: song)
             case "number" where song.id == parent.nowPlayingID:
-                // The # column doubles as the now-playing column (iTunes
-                // style): the speaker replaces the track number.
+                // The # column doubles as the now-playing column.
                 return indicatorCell(for: song)
             case "quality":
-                guard let label = song.qualityLabel else { return NSTableCellView() }
-                return QualityBadgeCell(text: label)
+                guard let label = song.formatLabel else { return NSTableCellView() }
+                return QualityBadgeCell(text: label, isHiRes: song.isHiRes)
             case "fav":
                 return favoriteCell(for: song, trackIndex: index)
             default:
@@ -256,8 +258,8 @@ struct MusicTrackTable: NSViewRepresentable {
 
         @MainActor private func discHeaderCell(_ title: String) -> NSTableCellView {
             let label = NSTextField(labelWithString: title)
-            label.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
-            label.textColor = .secondaryLabelColor
+            label.font = .geist(12, .medium)
+            label.textColor = Palette.ink2
             label.lineBreakMode = .byTruncatingTail
             label.translatesAutoresizingMaskIntoConstraints = false
             let cell = NSTableCellView()
@@ -272,7 +274,7 @@ struct MusicTrackTable: NSViewRepresentable {
         }
 
         @MainActor private func indicatorCell(for song: Song) -> NSTableCellView {
-            song.id == parent.nowPlayingID ? NowPlayingIndicatorCell() : NSTableCellView()
+            song.id == parent.nowPlayingID ? NowPlayingIndicatorCell(isPlaying: parent.isPlaying) : NSTableCellView()
         }
 
         @MainActor private func favoriteCell(for song: Song, trackIndex: Int) -> NSTableCellView {
@@ -283,7 +285,7 @@ struct MusicTrackTable: NSViewRepresentable {
             btn.image = NSImage(systemSymbolName: parent.isFavorite(song) ? "star.fill" : "star",
                                 accessibilityDescription: "Favorite")
             btn.setAccessibilityLabel(parent.isFavorite(song) ? "Remove from Favorites" : "Add to Favorites")
-            btn.contentTintColor = parent.isFavorite(song) ? .systemYellow : .tertiaryLabelColor
+            btn.contentTintColor = parent.isFavorite(song) ? Palette.ink : Palette.outline.withAlphaComponent(0.6)
             btn.tag = trackIndex
             btn.target = self
             btn.action = #selector(favoriteClicked(_:))
@@ -297,35 +299,29 @@ struct MusicTrackTable: NSViewRepresentable {
         }
 
         @MainActor private func textCell(id: String, song: Song) -> NSTableCellView {
-            let text: String
-            switch id {
-            case "number": text = song.track.map(String.init) ?? ""
-            case "title": text = song.title
-            case "artist": text = song.artist ?? "—"
-            case "album": text = song.album ?? "—"
-            case "genre": text = song.displayGenre ?? "—"
-            case "time": text = formatTime(song.duration)
-            default: text = ""
-            }
-            let label = NSTextField(labelWithString: text)
+            let column = TrackColumn(rawValue: id)
+            let label = NSTextField(labelWithString: column?.text(of: song) ?? "")
             label.lineBreakMode = .byTruncatingTail
             label.translatesAutoresizingMaskIntoConstraints = false
-            // Title is the primary label; other columns are dimmed. Assigning
-            // `cell.textField` lets both turn white on the selected row.
-            let cell: NSTableCellView = (id == "title") ? NSTableCellView() : SecondaryTextCell()
-            if id != "title" { label.textColor = .secondaryLabelColor }
+            let cell = NSTableCellView()
             cell.textField = label
-            if id == "time" || id == "number" {
-                // Numbers center under the # header (sharing the column with
-                // the centered now-playing speaker); times stay right-aligned.
-                label.alignment = (id == "number") ? .center : .right
-                label.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+            switch column {
+            case .title:
+                label.font = .geist(13)
+                label.textColor = song.id == parent.nowPlayingID ? Palette.pulse : Palette.ink
+            case .number, .plays, .time:
+                label.font = .geistMono(12)
+                label.textColor = Palette.ink3
+            default:
+                label.font = .geist(13)
+                label.textColor = Palette.ink2
             }
+            label.alignment = column?.alignment ?? .left
             cell.addSubview(label)
-            let trailing = (id == "time") ? -6.0 : -4.0
+            let inset = TrackTableMetrics.cellInset
             NSLayoutConstraint.activate([
-                label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 4),
-                label.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: trailing),
+                label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: inset),
+                label.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -inset),
                 label.centerYAnchor.constraint(equalTo: cell.centerYAnchor)
             ])
             return cell
@@ -365,8 +361,11 @@ extension MusicTrackTable {
     func makeNSView(context: Context) -> NSScrollView {
         let table = InnerTableView()
         table.style = .fullWidth
-        table.usesAlternatingRowBackgroundColors = true
-        table.rowHeight = 24
+        table.backgroundColor = .clear
+        table.rowHeight = TrackTableMetrics.rowHeight
+        table.headerView = TrackHeaderView(frame: NSRect(x: 0, y: 0, width: 0,
+                                                         height: TrackTableMetrics.headerHeight))
+        table.cornerView = nil
         table.intercellSpacing = NSSize(width: 0, height: 0)
         table.allowsMultipleSelection = true
         table.allowsEmptySelection = true
@@ -388,9 +387,14 @@ extension MusicTrackTable {
             context.coordinator.restoringSort = false
         }
 
-        let scroll = NSScrollView()
+        let scroll = TrackScrollView()
+        scroll.passesScrolling = fitsContent
         scroll.documentView = table
-        scroll.hasVerticalScroller = true
+        scroll.hasVerticalScroller = !fitsContent
+        if fitsContent {
+            scroll.automaticallyAdjustsContentInsets = false
+            scroll.verticalScrollElasticity = .none
+        }
         scroll.drawsBackground = false
         scroll.borderType = .noBorder
         context.coordinator.table = table
@@ -417,8 +421,8 @@ extension MusicTrackTable {
             }
             table.addTableColumn(col)
         }
-        // With a track-number column, the # cell itself hosts the speaker on
-        // the playing row (iTunes style) — no separate indicator column.
+        // With a track-number column, the # cell itself hosts the indicator on
+        // the playing row — no separate indicator column.
         if !columns.contains(.number) {
             addColumn("indicator", "", width: 22, min: 22, max: 22)
         }
@@ -427,9 +431,16 @@ extension MusicTrackTable {
             addColumn(column.id, column.header, width: widths.initial, min: widths.min, max: widths.max,
                       sortKey: column.id, alignment: column.alignment)
         }
-        addColumn("fav", "", width: 26, min: 26, max: 26)
-        // Flexible columns absorb extra width so rows/stripes fill edge-to-edge.
+        addColumn("fav", "", width: 32, min: 32, max: 32)
+        // Flexible columns absorb extra width so rows fill edge-to-edge.
         table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
+        guard fitsContent else { return nil }
+        let rows = TrackTableRow.build(tracks: tracks, headers: discHeaders).count
+        return CGSize(width: proposal.replacingUnspecifiedDimensions().width,
+                      height: TrackTableMetrics.headerHeight + CGFloat(rows) * TrackTableMetrics.rowHeight)
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {

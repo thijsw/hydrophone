@@ -15,24 +15,23 @@ struct AlbumGridCell: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            // Covers lift slightly on hover (the design's cue that they're
-            // clickable), with a deeper shadow selling the elevation.
             GeometryReader { geo in
                 ArtworkView(coverArt: coverArt, cacheKey: cacheKey,
-                            size: geo.size.width, cornerRadius: 8)
+                            size: geo.size.width, cornerRadius: 8, title: title)
             }
             .aspectRatio(1, contentMode: .fit)
-            .shadow(color: .black.opacity(hovering ? 0.45 : 0.25),
-                    radius: hovering ? 9 : 2, y: hovering ? 6 : 1)
-            .offset(y: hovering ? -3 : 0)
-            .animation(.easeOut(duration: 0.15), value: hovering)
             // Title and artist read as one tight block under the cover.
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.callout).bold().lineLimit(1)
+                Text(title).font(.geist(13, .medium)).foregroundStyle(.ink).lineLimit(1)
                 if let subtitle, !subtitle.isEmpty {
-                    Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    Text(subtitle).font(.geist(12)).foregroundStyle(.ink2).lineLimit(1)
                 }
             }
+        }
+        // The hover plate bleeds out of the cell, so covers keep aligning with
+        // the rest of the page.
+        .background {
+            RoundedRectangle(cornerRadius: 12).fill(.hover).padding(-8).opacity(hovering ? 1 : 0)
         }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }

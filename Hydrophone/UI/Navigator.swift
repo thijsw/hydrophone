@@ -1,18 +1,82 @@
-import SwiftUI
+import Foundation
+import Observation
 
-/// In-place navigation state — the app deliberately has no NavigationStack
-/// (no push/pop, no toolbar back chrome). An opened album renders as a detail
-/// over the current section with its own inline Back link, and search can hand
-/// an artist off to the Artists section.
+/// Where the main window is, and how it got there. The app draws places itself
+/// instead of using a NavigationStack: an album opens over its section.
 @MainActor
 @Observable
 final class Navigator {
-    /// Album shown as an in-place detail over the current section (nil = none).
-    var album: Album?
+    struct Place: Equatable {
+        var section: SidebarSelection
+        /// Album opened over the section (nil = the section itself).
+        var album: Album?
+    }
+
+    private(set) var place: Place {
+        didSet { defaults.set(place.section.rawValue, forKey: Self.sectionKey) }
+    }
+    private var past: [Place] = []
+    private var future: [Place] = []
     /// Artist the Artists section should select next (handed off from search).
     var pendingArtist: Artist?
 
-    func openAlbum(_ album: Album) { self.album = album }
-    func closeAlbum() { album = nil }
-    func openArtist(_ artist: Artist) { pendingArtist = artist }
+    @ObservationIgnored private let defaults: UserDefaults
+    private static let sectionKey = "sidebarSelection"
+
+    /// Reopens on the last-used section.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        let saved = defaults.string(forKey: Self.sectionKey).flatMap(SidebarSelection.init(rawValue:))
+        place = Place(section: saved ?? .home)
+    }
+
+    var section: SidebarSelection { place.section }
+    var album: Album? { place.album }
+    var canGoBack: Bool { !past.isEmpty }
+    var canGoForward: Bool { !future.isEmpty }
+
+    /// Also how a section returns to its root when its row is clicked again.
+    func open(_ section: SidebarSelection) { go(to: Place(section: section)) }
+    func openAlbum(_ album: Album) { go(to: Place(section: section, album: album)) }
+    func closeAlbum() { open(section) }
+
+    func openArtist(_ artist: Artist) {
+        pendingArtist = artist
+        open(.artists)
+    }
+
+    func goBack() {
+        guard let previous = past.popLast() else { return }
+        future.append(place)
+        place = previous
+    }
+
+    func goForward() {
+        guard let next = future.popLast() else { return }
+        past.append(place)
+        place = next
+    }
+
+    /// The library was replaced: albums visited before don't exist any more.
+    func reset() {
+        past = []
+        future = []
+        if case .playlist = section { place = Place(section: .home) } else { place.album = nil }
+    }
+
+    /// A deleted playlist can't be visited again.
+    func forget(_ section: SidebarSelection) {
+        past.removeAll { $0.section == section }
+        future.removeAll { $0.section == section }
+        if self.section == section { place = Place(section: .albums) }
+        while past.last == place { past.removeLast() }
+        while future.last == place { future.removeLast() }
+    }
+
+    private func go(to next: Place) {
+        guard next != place else { return }
+        past.append(place)
+        future = []
+        place = next
+    }
 }

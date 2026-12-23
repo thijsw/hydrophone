@@ -45,6 +45,7 @@ struct ArtistsView: View {
                 }
             }
             .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .background(ListSelectionHighlightDisabler())
             .frame(width: 240)
 
@@ -57,6 +58,7 @@ struct ArtistsView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .navigationTitle("Artists")
         .task {
             await library.loadArtistsIfNeeded()
             if selectedID == nil { selectedID = library.artists.first?.id }

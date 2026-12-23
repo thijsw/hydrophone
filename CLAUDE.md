@@ -2,7 +2,7 @@
 
 Hydrophone: native macOS (14+) music player for OpenSubsonic/Navidrome servers.
 Swift 6 (strict concurrency), SwiftUI + AppKit track table, streaming-only.
-iTunes 12's interaction patterns, not its chrome.
+iTunes 12's interaction patterns in a look of its own (`UI/Theme.swift`).
 
 Deliberately out of scope: offline downloads, smart playlists, multiple
 servers, tag editing, a direct Last.fm client (the server relays scrobbles).
@@ -66,7 +66,10 @@ swiftlint   # config in .swiftlint.yml; must pass clean
 
 - No tap gestures or `.contentShape` on `List` rows: they kill drag reordering
   (Up Next) and row selection (sidebar, hence `ListReselectMonitor`).
-- The Now Playing panel is NOT `.inspector` and lives inside the detail column;
+- `Theme.swift` colors and Geist are for content; the frame (sidebar, toolbar,
+  menus, Settings) keeps system fonts, materials and the accent. `pulse` (green)
+  means "playing" and nothing else.
+- The queue panel is NOT `.inspector` and lives inside the detail column;
   otherwise toggling it shoves the split view and toolbar around.
 - No custom toolbar items on the sidebar column: they break the whole toolbar.
 - NSToolbar swallows right-clicks on its items — no context menus there.
@@ -74,7 +77,6 @@ swiftlint   # config in .swiftlint.yml; must pass clean
   that it can be reopened from the Window menu.
 - `scrollPosition(id:)` restore is one-shot (`Binding.scrollMemory`); a live
   binding makes scrolling snap.
-- `AccentColor` is Display P3; as sRGB it looks washed out.
 
 ## Server quirks
 

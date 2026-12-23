@@ -11,6 +11,9 @@ opening arbitrary cleartext to the internet (NSAllowsArbitraryLoads stays
 off). Non-local plain-HTTP remains blocked by ATS; SubsonicClient maps that
 failure to an actionable message. See issue #2.
 
+ATSApplicationFontsPath: Geist and Geist Mono (OFL, see Resources/Fonts) are
+copied to the top of Resources.
+
 ITSAppUsesNonExemptEncryption: HTTPS/TLS only — exempt, so App Store
 Connect skips the export-compliance question on every upload.
 -->
@@ -21,6 +24,8 @@ Connect skips the export-compliance question on every upload.
         <key>NSAllowsLocalNetworking</key>
         <true/>
     </dict>
+    <key>ATSApplicationFontsPath</key>
+    <string>.</string>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
 </dict>
