@@ -8,6 +8,7 @@ excluded:
 # +Scrobbling, +PlayQueue). A modest bump beats leaking private state.
 file_length:
   warning: 450
+  ignore_comment_only_lines: true
 
 identifier_name:
   excluded:

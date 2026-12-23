@@ -150,37 +150,90 @@ struct QueueEditingTests {
     }
 
     // MARK: - Gapless events vs. queue edits
-    // The engine echoes the queue position a track had at hand-off; edits made
-    // after hand-off shift positions, so events must be translated.
+    // The engine pre-buffers a successor ~15 s early. An edit after that must
+    // still decide what plays next; what the engine had lined up doesn't.
 
-    @Test func gaplessBoundaryFollowsPrebufferedEntryAfterInsert() {
+    @Test func playNextBeatsThePrebufferedTrack() {
         let player = PlayerModel()
-        player.play(tracks: songs(["A", "B", "C"]), startAt: 0)
-        player.handle(.wantNext(afterIndex: 0))       // engine pre-buffers "B" (pos 1)
-        player.insertInQueue(songs(["X"]), at: 1)     // queue: A X B C — "B" now pos 2
-        player.handle(.trackChanged(index: 1))        // engine echoes frozen pos 1
-        #expect(player.currentTrack?.id == "B")       // advanced into "B", not "X"
-        #expect(player.currentIndex == 2)
+        player.play(tracks: songs(["A", "B", "C"]))
+        player.engineWantsNext()                      // pre-buffers "B"
+        player.playNext(songs(["X"]))
+        player.engineCrossesBoundary()                // too late to swap: enters "B"
+        #expect(player.currentTrack?.id == "X")
+        #expect(player.currentIndex == 1)
     }
 
-    @Test func gaplessBoundaryFollowsPrebufferedEntryAfterRemove() {
+    @Test func removedPrebufferedTrackDoesNotPlay() {
+        let player = PlayerModel()
+        player.play(tracks: songs(["A", "B", "C"]))
+        player.engineWantsNext()
+        player.removeFromQueue(at: 1)
+        player.engineCrossesBoundary()
+        #expect(player.currentTrack?.id == "C")
+    }
+
+    @Test func clearingUpNextStopsAfterCurrent() {
+        let player = PlayerModel()
+        player.play(tracks: songs(["A", "B"]))
+        player.engineWantsNext()
+        player.clearUpNext()
+        player.engineCrossesBoundary()
+        #expect(player.currentTrack?.id == "A")
+        #expect(player.state == .stopped)
+    }
+
+    /// Asked again after an invalidation, the model answers for the new queue
+    /// and advances into it without a restart.
+    @Test func reaskedSuccessorFollowsTheEditedQueue() throws {
+        let player = PlayerModel()
+        player.play(tracks: songs(["A", "B"]))
+        let current = try #require(player.handoffs.entries.first)
+        player.engineWantsNext()
+        player.playNext(songs(["X"]))
+        player.handle(.wantNext(after: current.token))
+        #expect(player.handoffs.entries.map(\.position) == [0, 1])
+        player.engineCrossesBoundary()
+        #expect(player.currentTrack?.id == "X")
+        #expect(player.handoffs.entries.map(\.position) == [1])   // advanced, not restarted
+    }
+
+    @Test func boundaryFollowsPrebufferedEntryAfterRemovalBeforeIt() {
         let player = PlayerModel()
         player.play(tracks: songs(["A", "B", "C", "D"]), startAt: 1)
-        player.handle(.wantNext(afterIndex: 1))       // pre-buffers "C" (pos 2)
+        player.engineWantsNext()                      // pre-buffers "C" (pos 2)
         player.removeFromQueue(at: 0)                 // queue: B C D — "C" now pos 1
-        player.handle(.trackChanged(index: 2))        // frozen echo
+        player.engineCrossesBoundary()
         #expect(player.currentTrack?.id == "C")
         #expect(player.currentIndex == 1)
     }
 
-    @Test func provideNextAnchorsOnMovedEntry() {
+    @Test func successorIsComputedFromTheMovedEntry() {
         let player = PlayerModel()
-        player.play(tracks: songs(["A", "B", "C"]), startAt: 0)
-        player.moveQueue(from: IndexSet(integer: 0), to: 3) // queue: B C A, playing "A" (pos 2)
-        player.handle(.wantNext(afterIndex: 0))       // engine echoes "A"'s frozen pos 0
-        // Successor must be computed from "A"'s current position (2) → none
-        // (end of queue), not from stale position 0 (which would yield "C").
-        player.handle(.trackChanged(index: 1))        // no advance should occur into "C"
+        player.play(tracks: songs(["A", "B", "C"]))
+        player.moveQueue(from: IndexSet(integer: 0), to: 3) // queue: B C A, playing "A"
+        player.engineWantsNext()                      // "A" is last → no successor
+        #expect(player.handoffs.entries.count == 1)
+    }
+
+    @Test func staleEventFromBeforeAHardRestartIsIgnored() throws {
+        let player = PlayerModel()
+        player.play(tracks: songs(["A", "B", "C"]))
+        player.engineWantsNext()
+        let stale = try #require(player.handoffs.entries.last)
+        player.playFromQueue(at: 2)
+        player.handle(.trackChanged(token: stale.token))
+        #expect(player.currentTrack?.id == "C")
+    }
+
+    @Test func repeatOneLoopsAsANewPlay() {
+        let player = PlayerModel()
+        player.play(tracks: songs(["A", "B"]))
+        player.engineWantsNext()                      // pre-buffers "B"
+        player.repeatMode = .one
+        player.handle(.wantNext(after: player.handoffs.entries[0].token))
+        player.submittedScrobble = true
+        player.engineCrossesBoundary()
         #expect(player.currentTrack?.id == "A")
+        #expect(!player.submittedScrobble)            // each loop counts
     }
 }

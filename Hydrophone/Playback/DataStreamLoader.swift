@@ -14,7 +14,7 @@ final class DataStreamLoader: NSObject, URLSessionDataDelegate, @unchecked Senda
     func stream(from url: URL) -> AsyncThrowingStream<Data, Error> {
         AsyncThrowingStream { continuation in
             self.continuation = continuation
-            let config = URLSessionConfiguration.default
+            let config = URLSessionConfiguration.uncached
             // Read-ahead throttling deliberately suspends this transfer for as
             // long as the buffered look-ahead lasts (TCP back-pressure), so
             // long idle stretches are expected — the default 60 s request
@@ -42,6 +42,12 @@ final class DataStreamLoader: NSObject, URLSessionDataDelegate, @unchecked Senda
                     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
         if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             continuation?.finish(throwing: SubsonicError.http(status: http.statusCode))
+            completionHandler(.cancel)
+            return
+        }
+        // Subsonic reports errors as a 200 with a JSON/XML envelope.
+        if let mime = response.mimeType, mime.hasSuffix("json") || mime.hasSuffix("xml") {
+            continuation?.finish(throwing: SubsonicError.api(code: 0, message: "The server can't stream this track."))
             completionHandler(.cancel)
             return
         }

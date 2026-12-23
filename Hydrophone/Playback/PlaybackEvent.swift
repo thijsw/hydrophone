@@ -5,13 +5,15 @@ import Foundation
 enum PlaybackEvent: Sendable {
     case stateChanged(PlaybackState)
     case position(time: TimeInterval, duration: TimeInterval)
-    /// Playback crossed a gapless boundary into the track at `index` (queue index).
-    case trackChanged(index: Int)
-    /// The service finished decoding the track at `afterIndex` and is ready to
-    /// pre-buffer its successor. `PlayerModel` replies with `enqueueNext`/`enqueueNoMore`.
-    case wantNext(afterIndex: Int)
+    /// Playback entered the track handed over with `token`.
+    case trackChanged(token: Int)
+    /// The service finished decoding the track handed over with this token and
+    /// is ready to pre-buffer its successor. `PlayerModel` replies with `enqueueNext`/`enqueueNoMore`.
+    case wantNext(after: Int)
     /// The final track finished with no successor.
     case ended
+    /// Something to tell the user. Says nothing about the transport: buffered
+    /// audio may still be playing, and a stop arrives as its own state change.
     case failed(String)
 }
 

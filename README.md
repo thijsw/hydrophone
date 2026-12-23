@@ -29,7 +29,8 @@ keyboard-friendly, low-footprint, native — instead of a browser tab.
 
 ## Features
 
-- True gapless playback; streaming decode of FLAC, MP3, AAC, WAV, AIFF —
+- True gapless playback; streaming decode of FLAC, ALAC, MP3, AAC, WAV,
+  AIFF —
   with automatic server-transcode fallback for anything else
 - Hardware sample-rate matching (on by default) — your DAC runs at each
   track's native rate

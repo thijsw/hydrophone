@@ -24,7 +24,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Stamp latest release version into the page
         env:
           GH_TOKEN: ${{ github.token }}
@@ -34,9 +34,9 @@ jobs:
             perl -pi -e 's|(<span class="app-version">)[^<]*|${1}'"$version"'|g' site/index.html
           fi
           grep -o '<span class="app-version">[^<]*' site/index.html
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

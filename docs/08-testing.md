@@ -113,3 +113,9 @@ These can't be fully automated — verify by hand each release. Status as of
   `scripts/release.sh`/`publish.sh` remain local.
 - (Adjacent: `.github/workflows/pages.yml` deploys the website on release —
   see `07`.)
+
+`LivePlaybackTests` use the same variables to drive the real engine, muted,
+on the real output device (pause, seek, queue edits, end of queue). Through
+xcodebuild, prefix them: `TEST_RUNNER_HYDROPHONE_HOST=… xcodebuild … test`. As
+test host the app uses an empty in-memory credential store, so tests never
+touch the Keychain or your server.

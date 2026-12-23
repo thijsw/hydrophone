@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import os
 
 /// The persisted server connection + authentication material.
 /// See docs/02-opensubsonic-api.md and docs/07-distribution.md.
@@ -14,6 +15,13 @@ struct ServerCredentials: Sendable, Equatable {
     enum AuthMethod: String, Sendable, CaseIterable, Codable {
         case tokenSalt
         case apiKey
+    }
+
+    /// Whether both sign in to the same library. A changed password doesn't
+    /// matter; an API key does, since it is what identifies the user.
+    func isSameAccount(as other: ServerCredentials) -> Bool {
+        baseURL == other.baseURL && username == other.username && authMethod == other.authMethod
+            && (authMethod == .tokenSalt || secret == other.secret)
     }
 }
 
@@ -32,6 +40,9 @@ protocol CredentialStore: Sendable {
 final class KeychainCredentialStore: CredentialStore, @unchecked Sendable {
     private let service = "app.hydrophone.credentials"
     private let account = "primary-server"
+    /// Every request and several views ask for the credentials; one Keychain
+    /// round-trip (an IPC to securityd) is enough. Outer nil = not read yet.
+    private let cached = OSAllocatedUnfairLock<ServerCredentials??>(initialState: nil)
 
     private struct Payload: Codable {
         var baseURL: URL
@@ -41,6 +52,17 @@ final class KeychainCredentialStore: CredentialStore, @unchecked Sendable {
     }
 
     func load() -> ServerCredentials? {
+        cached.withLock { cached in
+            if let known = cached { return known }
+            // Only hits are remembered: a miss may be a denied or locked
+            // Keychain rather than an absent item.
+            let stored = read()
+            if stored != nil { cached = .some(stored) }
+            return stored
+        }
+    }
+
+    private func read() -> ServerCredentials? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -69,6 +91,7 @@ final class KeychainCredentialStore: CredentialStore, @unchecked Sendable {
             authMethod: credentials.authMethod
         )
         let data = try JSONEncoder().encode(payload)
+        cached.withLock { $0 = nil }
 
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -90,6 +113,7 @@ final class KeychainCredentialStore: CredentialStore, @unchecked Sendable {
     }
 
     func clear() throws {
+        cached.withLock { $0 = nil }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -102,9 +126,9 @@ final class KeychainCredentialStore: CredentialStore, @unchecked Sendable {
     }
 }
 
-struct KeychainError: Error {
+struct KeychainError: LocalizedError {
     let status: OSStatus
-    var localizedDescription: String {
+    var errorDescription: String? {
         SecCopyErrorMessageString(status, nil) as String? ?? "Keychain error \(status)"
     }
 }

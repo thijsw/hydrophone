@@ -60,8 +60,8 @@ struct PlayerQueueTests {
 
         let gapless = PlayerModel()
         gapless.play(tracks: songs(["1", "2"]), startAt: 0)
-        gapless.handle(.wantNext(afterIndex: 0))   // engine pre-buffers "2"
-        gapless.handle(.trackChanged(index: 1))    // …and crosses into it
+        gapless.engineWantsNext()                  // engine pre-buffers "2"
+        gapless.engineCrossesBoundary()            // …and crosses into it
 
         #expect(gapless.currentTrack == direct.currentTrack)
         #expect(gapless.currentIndex == direct.currentIndex)
@@ -76,5 +76,64 @@ struct PlayerQueueTests {
         #expect(player.position == 100)
         player.seek(to: -5)
         #expect(player.position == 0)
+    }
+
+    /// Space during the initial buffering used to do nothing.
+    @Test func canPauseWhileBuffering() {
+        let player = PlayerModel()
+        player.play(tracks: songs(["1"]))
+        player.handle(.stateChanged(.buffering))
+        #expect(player.isPlaying)
+        player.togglePlayPause()
+        #expect(player.state == .paused)
+    }
+
+    /// The alert must not claim playback stopped while buffered audio plays on.
+    @Test func failureMessageLeavesTransportAlone() {
+        let player = PlayerModel()
+        player.play(tracks: songs(["1", "2"]))
+        player.handle(.failed("nope"))
+        #expect(player.lastError == "nope")
+        #expect(player.isPlaying)
+        player.handle(.stateChanged(.stopped))
+        #expect(player.state == .stopped)
+    }
+
+    /// Scrubbing a restored (not yet playing) track used to move the slider
+    /// only: play still resumed from the saved position. And that position
+    /// used to leak into the next track played.
+    @Test func resumePointFollowsSeekAndTrack() {
+        let player = PlayerModel()
+        player.restoreQueue(songs(["a", "b"]), currentIndex: 0, position: 42)
+        player.seek(to: 10)
+        #expect(player.resumePosition == 10)
+        player.next()
+        #expect(player.resumePosition == 0)
+    }
+
+    @Test func clearAllForgetsQueueAndTrack() {
+        let player = PlayerModel()
+        player.play(tracks: songs(["1", "2"]))
+        player.clearAll()
+        #expect(player.currentTrack == nil)
+        #expect(player.queue.isEmpty)
+        #expect(player.state == .stopped)
+    }
+}
+
+/// Stand-ins for the engine's side of the pull protocol, echoing tokens back
+/// the way `PlaybackService` does.
+@MainActor
+extension PlayerModel {
+    /// The engine finished decoding the last track it was given.
+    func engineWantsNext() {
+        guard let last = handoffs.entries.last else { return }
+        handle(.wantNext(after: last.token))
+    }
+
+    /// Playback enters the first pre-buffered track.
+    func engineCrossesBoundary() {
+        guard handoffs.entries.count > 1 else { return }
+        handle(.trackChanged(token: handoffs.entries[1].token))
     }
 }
