@@ -15,19 +15,29 @@ struct HydrophoneApp: App {
         // lists the window in the Window menu, so it can be reopened after
         // closing (App Review guideline 4).
         Window("Hydrophone", id: "main") {
-            RootView()
+            MainWindow()
                 .environment(app)
                 .environment(app.player)
                 .environment(app.library)
                 .environment(app.connection)
+                .environment(app.navigator)
                 .frame(minWidth: 1000, minHeight: 560)
         }
         .defaultSize(width: 1180, height: 760)
-        // A single unified toolbar that blends with the window materials and
-        // shows no title — the now-playing header lives in it (see RootView).
-        .windowStyle(.hiddenTitleBar)
-        .windowToolbarStyle(.unified(showsTitle: false))
+        .windowToolbarStyle(.unified)
+        .keyboardShortcut("0", modifiers: .command)
         .commands { HydrophoneCommands(app: app) }
+
+        Window("Mini Player", id: MiniPlayer.windowID) {
+            MiniPlayer()
+                .environment(app)
+                .environment(app.player)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+        .defaultPosition(.topTrailing)
+        // Its own menu item could only open it: View → Show Mini Player toggles.
+        .commandsRemoved()
 
         Settings {
             SettingsView()
@@ -35,8 +45,7 @@ struct HydrophoneApp: App {
                 .environment(app.connection)
         }
 
-        // Water waves echo the app icon's under-the-surface glyph.
-        MenuBarExtra("Hydrophone", systemImage: "water.waves") {
+        MenuBarExtra("Hydrophone", image: "MenuBarIcon") {
             MenuBarPanel()
                 .environment(app)
                 .environment(app.player)

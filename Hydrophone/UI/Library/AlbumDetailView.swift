@@ -1,29 +1,28 @@
 import SwiftUI
 
-/// A dedicated album screen, shown in place of the current section (no
-/// navigation stack — the inline Back link closes it via `Navigator`): a
-/// header with artwork, title, artist, year + play/shuffle/favorite, then the
-/// track list rendered with the shared `TrackTableView`.
+/// An album over its section (`Navigator`): a large header, every track, and
+/// the artist's other albums, scrolling as one page.
 struct AlbumDetailView: View {
     let album: Album
     @Environment(LibraryModel.self) private var library
     @Environment(Navigator.self) private var navigator
     @State private var tracks: [Song] = []
     @State private var discSubtitles: [Int: String] = [:]
-
-    // The library owns star state, optimistic overrides included — the star
-    // here, the table rows, and ⌘L all read the same `isStarred`.
-    private var isStarred: Bool { library.isStarred(album: album) }
+    @State private var otherAlbums: [Album] = []
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider()
-            TrackTableView(tracks: tracks, columns: [.number, .title, .artist, .genre, .quality, .time],
-                           sortAutosaveKey: "album",
-                           discHeaders: discSubtitles)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                TrackTableView(tracks: tracks, columns: columns, sortAutosaveKey: "album",
+                               discHeaders: discSubtitles, fitsContent: true)
+                if !otherAlbums.isEmpty { moreByArtist }
+            }
         }
+        .navigationTitle(album.name)
         .task(id: album.id) {
+            (tracks, discSubtitles, otherAlbums) = ([], [:], [])
+            async let others = moreAlbums()
             // One getAlbum fetch supplies both the tracks and the disc
             // subtitles (multi-disc headers). A cancelled fetch (album
             // switched underneath) resolves nil — don't clobber with empty.
@@ -31,57 +30,66 @@ struct AlbumDetailView: View {
             if Task.isCancelled { return }
             tracks = detail?.song ?? []
             discSubtitles = detail?.discSubtitles ?? [:]
+            let loaded = await others
+            if Task.isCancelled { return }
+            otherAlbums = loaded
             await library.loadStarredIfNeeded()
         }
     }
 
-    @ViewBuilder
-    private var header: some View {
-        // Inline back affordance replacing the navigation stack's chrome.
-        HStack {
-            Button { navigator.closeAlbum() } label: {
-                Label("Back", systemImage: "chevron.backward")
-                    .font(.callout.weight(.semibold))
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(Color.accentColor)
-            .accessibilityLabel("Back")
-            Spacer()
-        }
-        .padding(.horizontal)
-        .padding(.top, 10)
-
-        HStack(alignment: .top, spacing: 16) {
-            ArtworkView(coverArt: album.coverArt, cacheKey: album.artworkKey,
-                        size: 96, cornerRadius: 8)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(album.name).font(.title2).bold()
-                Text(album.artist ?? "—").foregroundStyle(.secondary)
-                Text(subtitle).font(.callout).foregroundStyle(.secondary)
-                HStack {
-                    PlayShuffleButtons(tracks: tracks)
-
-                    Button {
-                        let new = !isStarred
-                        Task { await library.setAlbumStarred(new, albumId: album.id) }
-                    } label: {
-                        Image(systemName: isStarred ? "star.fill" : "star")
-                            .foregroundStyle(isStarred ? Color.yellow : Color.secondary)
-                    }
-                    .buttonStyle(.borderless)
-                    .help(isStarred ? "Remove from Favorites" : "Add to Favorites")
-                    .accessibilityLabel(isStarred ? "Remove from Favorites" : "Add to Favorites")
-                }
-                .padding(.top, 4)
-            }
-            Spacer()
-        }
-        .padding()
+    /// The artist only gets a column where it differs: on compilations.
+    private var columns: [TrackColumn] {
+        let isCompilation = tracks.contains { $0.artist != album.artist }
+        return isCompilation ? [.number, .title, .artist, .plays, .time] : [.number, .title, .plays, .time]
     }
 
-    private var subtitle: String {
-        let summary = trackSummary(tracks)
-        guard let year = album.year else { return summary }
-        return "\(year) · \(summary)"
+    // MARK: - Header
+
+    private var header: some View {
+        CollectionHeader(coverArt: album.coverArt, cacheKey: album.artworkKey, title: album.name, tracks: tracks) {
+            details
+        } actions: {
+            // The library owns star state, optimistic overrides included:
+            // every star reads the same `isStarred`.
+            let isStarred = library.isStarred(album: album)
+            StarButton(isStarred: isStarred) {
+                Task { await library.setAlbumStarred(!isStarred, albumId: album.id) }
+            }
+        }
+    }
+
+    @ViewBuilder private var details: some View {
+        Group {
+            if let artistId = album.artistId, let name = album.artist {
+                Button(name) { navigator.openArtist(Artist(id: artistId, name: name)) }
+                    .buttonStyle(.plain)
+                    .help("Go to Artist")
+            } else {
+                Text(album.artist ?? "—")
+            }
+        }
+        .font(.geist(14, .medium)).foregroundStyle(.ink)
+        ForEach([album.year.map(String.init), album.displayGenre].compactMap(\.self), id: \.self) {
+            Text("· \($0)")
+        }
+    }
+
+    // MARK: - More by the artist
+
+    private func moreAlbums() async -> [Album] {
+        guard let artistId = album.artistId else { return [] }
+        return ((try? await library.albums(forArtist: artistId)) ?? []).filter { $0.id != album.id }
+    }
+
+    private var moreByArtist: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionTitle("More by \(album.artist ?? "this artist")")
+            AlignedAdaptiveGrid(tileMinimum: 132, spacing: 20) { _ in
+                ForEach(otherAlbums) { other in
+                    AlbumTile(album: other, subtitle: other.year.map(String.init))
+                }
+            }
+        }
+        .padding(.horizontal, 24).padding(.top, 32).padding(.bottom, 24)
     }
 }

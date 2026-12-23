@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824">
+  <!-- AppIcon.svg for 64 px and below: two bars, no dots, no shadow -->
+  <defs>
+    <path id="play" d="M352 242 752 512 352 782Z" stroke-width="70" stroke-linejoin="round"/>
+    <clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <clipPath id="above"><path d="M0 0H1024V516H0Z"/></clipPath>
+    <clipPath id="bar1"><path d="M0 544H1024V648H0Z"/></clipPath>
+    <clipPath id="bar2"><path d="M0 676H1024V830H0Z"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <path d="M100 100H924V514H100Z" fill="#1a1a1a"/>
+    <path d="M100 514H924V924H100Z" fill="#0a0a0a"/>
+  </g>
+  <g clip-path="url(#above)"><use href="#play" fill="#f2f2f2" stroke="#f2f2f2"/></g>
+  <g fill="#8de92b" stroke="#8de92b">
+    <g clip-path="url(#bar1)"><use href="#play" x="30"/></g>
+    <g clip-path="url(#bar2)"><use href="#play" x="-20"/></g>
+  </g>
+</svg>

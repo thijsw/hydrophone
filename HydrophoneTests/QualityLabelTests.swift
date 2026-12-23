@@ -24,4 +24,28 @@ struct QualityLabelTests {
         let mp3 = Song(id: "2", title: "T", bitRate: 320, suffix: "mp3")
         #expect(flac.qualityRank > mp3.qualityRank)
     }
+
+    @Test func resolutionIsForLosslessFiles() {
+        let redBook = Song(id: "1", title: "T", suffix: "flac", bitDepth: 16, samplingRate: 44_100)
+        #expect(redBook.resolutionLabel == "16/44.1")
+        #expect(!redBook.isHiRes)
+        #expect(redBook.formatLabel == "FLAC")
+        let hiRes = Song(id: "2", title: "T", suffix: "flac", bitDepth: 24, samplingRate: 96_000)
+        #expect(hiRes.isHiRes)
+        #expect(hiRes.formatLabel == "24/96")
+        let mp3 = Song(id: "3", title: "T", bitRate: 320, suffix: "mp3", bitDepth: 0, samplingRate: 44_100)
+        #expect(mp3.resolutionLabel == nil)
+        #expect(mp3.formatLabel == "320 kbps")
+    }
+
+    @Test func anM4AWithABitDepthIsALAC() {
+        #expect(Song(id: "1", title: "T", bitRate: 900, suffix: "m4a", bitDepth: 16).qualityLabel == "ALAC")
+    }
+
+    @Test func coverLettersSkipArticles() {
+        #expect(GlyphCover.letters(of: "The Köln Concert") == "Kö")
+        #expect(GlyphCover.letters(of: "’Round About Midnight") == "Ro")
+        #expect(GlyphCover.letters(of: "A") == "A")
+        #expect(GlyphCover.letters(of: "…") == "?")
+    }
 }

@@ -3,359 +3,339 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hydrophone — a native macOS player for your own music server</title>
-<meta name="description" content="Hydrophone is a native, audiophile-grade macOS music player for OpenSubsonic and Navidrome servers. Gapless playback, sample-rate matching, no Electron.">
+<title>Hydrophone: a Mac music player for Navidrome and OpenSubsonic</title>
+<meta name="description" content="Hydrophone is a macOS music player for Navidrome and OpenSubsonic servers, with gapless playback and sample rate matching. Free and open source.">
 <link rel="canonical" href="https://hydrophone.app/">
 <meta property="og:url" content="https://hydrophone.app/">
 <meta property="og:title" content="Hydrophone">
-<meta property="og:description" content="A native macOS music player for your own OpenSubsonic server.">
-<meta property="og:image" content="assets/app-window.png">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M0 16V7q0-7 7-7h18q7 0 7 7v9z' fill='%23ff9a5d'/%3E%3Cpath d='M0 16v9q0 7 7 7h18q7 0 7-7v-9z' fill='%230b2c49'/%3E%3Cpath d='M12 9l11.4 7H12z' fill='%23ffffff'/%3E%3Cpath d='M13 16h11.4L13 23z' fill='%23ffc79b'/%3E%3Cpath d='M0 16h32' stroke='%23fff0d9' stroke-opacity='.7'/%3E%3C/svg%3E">
+<meta property="og:description" content="A Mac music player for Navidrome and OpenSubsonic servers.">
+<meta property="og:image" content="https://hydrophone.app/assets/og.png">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="assets/icon-small.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Doto:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<header class="nav">
-  <a class="wordmark" href="#">
-    <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><path d="M0 16V7q0-7 7-7h18q7 0 7 7v9z" fill="#ff9a5d"/><path d="M0 16v9q0 7 7 7h18q7 0 7-7v-9z" fill="#0b2c49"/><path d="M12 9l11.4 7H12z" fill="#ffffff"/><path d="M13 16h11.4L13 23z" fill="#ffc79b"/><path d="M0 16h32" stroke="#fff0d9" stroke-opacity=".7"/></svg>
-    Hydrophone
-  </a>
+<!-- Covers of made-up albums, drawn here so there is no artwork to license. -->
+<svg hidden>
+  <symbol id="meridian" viewBox="0 0 100 100"><rect width="100" height="100" fill="#0b0a12"/><g fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="50" cy="50" r="10" stroke="#9a6cc4" stroke-dasharray="44 19"/><circle cx="50" cy="50" r="17" stroke="#5fa8a0" stroke-dasharray="70 37"/><circle cx="50" cy="50" r="24" stroke="#8a5bb5" stroke-dasharray="96 55" transform="rotate(130 50 50)"/><circle cx="50" cy="50" r="31" stroke="#4f8f98" stroke-dasharray="80 30 50 35" transform="rotate(40 50 50)"/><circle cx="50" cy="50" r="38" stroke="#6b4590" stroke-dasharray="120 119" transform="rotate(200 50 50)"/></g></symbol>
+  <symbol id="undertow" viewBox="0 0 100 100"><rect width="100" height="100" fill="#12312f"/><rect y="58" width="100" height="42" fill="#071a1b"/><circle cx="66" cy="34" r="5" fill="#e8f0e4"/><path d="M58 66h16M61 72h10M63 78h6" stroke="#e8f0e4" stroke-width="1.6" stroke-linecap="round" opacity=".7"/></symbol>
+  <symbol id="aurora" viewBox="0 0 100 100"><rect width="100" height="100" fill="#3b2a5f"/><rect y="34" width="100" height="32" fill="#a8546f"/><circle cx="50" cy="66" r="20" fill="#f3c98b"/><rect y="66" width="100" height="34" fill="#1b1a42"/></symbol>
+  <symbol id="analog" viewBox="0 0 100 100"><rect width="100" height="100" fill="#14242b"/><g fill="none" stroke="#6fb0b4" stroke-width="1.6"><path d="M0 22q12-10 25 0t25 0 25 0 25 0"/><path d="M0 36q12-10 25 0t25 0 25 0 25 0"/><path d="M0 50q12-12 25 0t25 0 25 0 25 0"/><path d="M0 64q12-14 25 0t25 0 25 0 25 0"/><path d="M0 78q12-16 25 0t25 0 25 0 25 0"/></g></symbol>
+</svg>
+
+<header class="page">
+  <a class="name" href="#"><img src="assets/icon-small.svg" width="28" height="28" alt="">Hydrophone</a>
   <nav>
-    <a href="#audio">Audio</a>
+    <a href="#playback">Playback</a>
+    <a href="#queue">Queue</a>
+    <a href="#search">Search</a>
     <a href="#library">Library</a>
-    <a href="#install">Install</a>
     <a href="#changelog">Changelog</a>
-    <a class="nav-gh" href="https://github.com/thijsw/hydrophone">GitHub</a>
+    <a href="https://github.com/thijsw/hydrophone">GitHub</a>
   </nav>
+  <a class="button small" href="https://github.com/thijsw/hydrophone/releases/latest">Download</a>
 </header>
 
-<main>
+<main class="page">
   <section class="hero">
-    <div class="lcd" role="img" aria-label="Playback display showing Last Ferry by Fjordlight">
-      <div class="lcd-glass">
-        <span class="lcd-note">♪</span>
-        <div class="lcd-text">
-          <span class="lcd-title">LAST FERRY</span>
-          <span class="lcd-artist">FJORDLIGHT — AURORA MUNICIPAL</span>
-        </div>
-        <span class="lcd-time" id="lcd-time">1:29</span>
-        <div class="lcd-progress"><span id="lcd-bar"></span></div>
+    <h1>A Mac music player for Navidrome and OpenSubsonic servers</h1>
+    <div class="intro">
+      <p>Hydrophone streams the music library on your own server. It plays albums without gaps, sets your DAC to the sample rate of each file, and has a queue, quick search and a mini player.</p>
+      <div>
+      <div class="buttons">
+        <a class="button filled" href="https://github.com/thijsw/hydrophone/releases/latest">Download for Mac</a>
+        <a class="button" href="https://apps.apple.com/app/id6795956982">Mac App Store</a>
+      </div>
+      <p class="note">Free and open source. macOS 14 or later.</p>
       </div>
     </div>
 
-    <p class="eyebrow">For macOS 14+ &nbsp;·&nbsp; OpenSubsonic / Navidrome</p>
-    <h1>Your music server<br>deserves a <em>real</em> Mac&nbsp;app.</h1>
-    <p class="lede">The interaction design iTunes got right — a dense sortable track list, a column
-    browser, Up Next, fast search — rebuilt as a modern, restrained Mac app.
-    Streaming-only, audiophile-grade playback, <strong>no Electron in sight</strong>.</p>
-
-    <div class="cta">
-      <a class="btn-primary" href="https://github.com/thijsw/hydrophone/releases/latest">
-        <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9m0 0L4.5 6.5M8 10l3.5-3.5M2 12.5V14h12v-1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        Download for macOS <span class="ver">v<span class="app-version">0.1.2</span></span>
-      </a>
-      <a class="btn-ghost" href="https://apps.apple.com/app/id6795956982">Mac App&nbsp;Store</a>
-      <a class="btn-ghost" href="https://github.com/thijsw/hydrophone">View source</a>
-    </div>
-    <p class="fineprint">Free &amp; open source · MIT · Zero third-party dependencies</p>
-  </section>
-
-  <section class="shot">
-    <div class="shot-frame">
-      <img src="assets/app-window.png" width="2000" height="1250"
-           alt="Hydrophone playing Meridian by Ada Lark: sidebar with library and playlists, a dense sortable track table with quality badges, and a Now Playing panel with artwork and an Up Next queue.">
-    </div>
-  </section>
-
-  <section class="features" id="audio">
-    <div class="section-head reveal">
-      <span class="index">01</span>
-      <h2>Serious about audio</h2>
-    </div>
-    <div class="grid">
-      <article class="reveal">
-        <h3>True gapless playback</h3>
-        <p>Album transitions are seamless by construction — <i>Abbey Road</i> plays the way it was mastered.</p>
-      </article>
-      <article class="reveal">
-        <h3>Sample-rate matching</h3>
-        <p>Audirvana/Roon-style hardware rate switching, on by default. Your DAC runs at each track&rsquo;s native rate; nothing gets resampled.</p>
-      </article>
-      <article class="reveal">
-        <h3>Streaming decode</h3>
-        <p>MP3, FLAC, AAC, WAV, AIFF and more decode as they stream — playback starts fast and memory stays flat.</p>
-      </article>
-      <article class="reveal">
-        <h3>Robust output routing</h3>
-        <p>Pick any output device. Unplug and replug a USB DAC mid-track and playback recovers — your system-default device is never touched.</p>
-      </article>
+    <div class="window app" role="group" aria-label="The Hydrophone window, playing the album Meridian by Ada Lark. Click a song to play it.">
+      <div class="sidebar" aria-hidden="true">
+        <div class="lights"><i></i><i></i><i></i></div>
+        <p>Home</p>
+        <h6>Library</h6>
+        <p class="selected">Albums</p><p>Artists</p><p>Songs</p><p>Starred</p>
+        <h6>Playlists</h6>
+        <p>Deep focus</p><p>Late night coding</p><p>Salt air</p><p>Sunday morning</p>
+      </div>
+      <div class="album">
+        <div class="album-head">
+          <svg class="cover" aria-hidden="true"><use href="#meridian"/></svg>
+          <div>
+            <strong>Meridian</strong>
+            <span>Ada Lark · 2024 · Electronic</span>
+            <span><span class="badge">FLAC</span> <span class="badge hi-res">24/96</span></span>
+          </div>
+        </div>
+        <div class="track label"><span>#</span><span>Title</span><span>Time</span></div>
+        <div class="track-list"></div>
+      </div>
+      <div class="queue">
+        <h6>Queue</h6>
+        <div class="song current"><svg class="cover" aria-hidden="true"><use href="#meridian"/></svg><span><b data-show="title"></b><small>Ada Lark</small></span><span class="num" data-show="length"></span></div>
+          <div class="up-next"><span class="label">Up next</span><span class="num">ends <span data-show="ends"></span></span></div>
+          <div class="queue-list"></div>
+      </div>
+      <div class="player">
+        <div class="song"><svg class="cover" aria-hidden="true"><use href="#meridian"/></svg><span><b data-show="title"></b><small>Ada Lark — Meridian</small></span></div>
+        <div>
+          <div class="transport">
+            <button data-do="previous" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5.5v13a1 1 0 0 1-1.55.83L7 13v5H5V6h2v5l9.45-6.33A1 1 0 0 1 18 5.5z"/></svg></button>
+            <button data-do="toggle" class="play" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+            <button data-do="next" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13a1 1 0 0 0 1.55.83L17 13v5h2V6h-2v5L7.55 4.67A1 1 0 0 0 6 5.5z"/></svg></button>
+          </div>
+          <div class="scrub"><span class="num" data-show="position"></span><div class="bar"><i></i></div><span class="num" data-show="length"></span></div>
+        </div>
+        <div class="output"><span class="badge hi-res">24/96</span> <span class="num">USB DAC</span></div>
+      </div>
     </div>
   </section>
 
-  <section class="features" id="library">
-    <div class="section-head reveal">
-      <span class="index">02</span>
-      <h2>A library you can drive</h2>
+  <section class="split" id="playback">
+    <div>
+      <h2>Playback</h2>
+      <p class="lead">Hydrophone plays the original file and switches the output device to that file’s sample rate, if the device supports it.</p>
+      <ul class="facts">
+        <li><b>Gapless.</b> No silence is added between songs.</li>
+        <li><b>ReplayGain.</b> Off, per track or per album, with protection against clipping.</li>
+        <li><b>Output device.</b> Choose one in Settings, including AirPlay. If a USB DAC is unplugged, playback returns to it when it is connected again.</li>
+        <li><b>Transcoding.</b> Optional, to Opus, AAC or MP3. The server also converts formats that the Mac cannot decode.</li>
+      </ul>
     </div>
-    <div class="grid">
-      <article class="reveal">
-        <h3>A dense, sortable track table</h3>
-        <p>Double-click or <kbd>⏎</kbd> to play, <kbd>⌥</kbd>-double-click to queue next, multi-select, drag to playlists.</p>
-      </article>
-      <article class="reveal">
-        <h3>Column browser &amp; search</h3>
-        <p>Genre → Artist → Album, just like you remember. Global search on <kbd>⌘F</kbd>, quality badges with lossless-first sorting.</p>
-      </article>
-      <article class="reveal">
-        <h3>Playlists that round-trip</h3>
-        <p>Create, rename, reorder, delete — server playlists stay fully in sync. Favorites everywhere, with a ★ column.</p>
-      </article>
-      <article class="reveal">
-        <h3>A proper Mac citizen</h3>
-        <p>Menu-bar player, media keys, Control Center widget, Light/Dark, VoiceOver, state restoration. Sandboxed with a single entitlement.</p>
-      </article>
-      <article class="reveal">
-        <h3>Radio from any song</h3>
-        <p>Right-click a track or artist and <strong>Start Radio</strong> — a similar-songs mix from your server&rsquo;s metadata agent, with sensible fallbacks when it has none. Artist pages carry bios and similar artists.</p>
-      </article>
-      <article class="reveal">
-        <h3>Shuffle, two ways</h3>
-        <p><strong>Shuffle Library</strong> queues a 500-song mix of everything. <strong>Shuffle Albums</strong> plays whole albums back-to-back in random order — gapless stays gapless — and honors your genre or decade filter.</p>
-      </article>
+    <div>
+      <div class="card app">
+        <div class="rate-head label"><span>Your file</span><span>Your DAC</span></div>
+        <div class="rate"><svg class="cover" aria-hidden="true"><use href="#meridian"/></svg><span><b>Parallax</b><small>Ada Lark</small></span><span class="badge hi-res">FLAC 24/96</span><span class="num arrow" aria-hidden="true">→</span><span class="mono">96 kHz</span></div>
+        <div class="rate"><svg class="cover" aria-hidden="true"><use href="#undertow"/></svg><span><b>Sodium glow</b><small>Glass Harbor</small></span><span class="badge">FLAC 16/44.1</span><span class="num arrow" aria-hidden="true">→</span><span class="mono">44.1 kHz</span></div>
+        <div class="rate"><svg class="cover" aria-hidden="true"><use href="#aurora"/></svg><span><b>Winter arcade</b><small>Fjordlight</small></span><span class="badge hi-res">ALAC 24/48</span><span class="num arrow" aria-hidden="true">→</span><span class="mono">48 kHz</span></div>
+        <div class="rate"><svg class="cover" aria-hidden="true"><use href="#analog"/></svg><span><b>Oscillator bay</b><small>Salt &amp; Circuitry</small></span><span class="badge">MP3 320</span><span class="num arrow" aria-hidden="true">→</span><span class="mono">44.1 kHz</span></div>
+      </div>
     </div>
   </section>
 
-  <section class="spec reveal">
-    <div class="section-head">
-      <span class="index">03</span>
-      <h2>Spec sheet</h2>
+  <section class="split" id="queue">
+    <div>
+      <h2>Queue</h2>
+      <p class="lead">The queue can be shown next to any page, with the time each song starts and the time the last one ends.</p>
+      <ul class="facts">
+        <li><b>Edit.</b> Drag songs to reorder them, or drag them in from any list.</li>
+        <li><b>Save.</b> Save the queue as a playlist.</li>
+        <li><b>Resume.</b> The queue and the position in the song are stored on the server and restored when you open the app again.</li>
+      </ul>
     </div>
+    <div>
+      <div class="card app queue">
+          <div class="song current"><svg class="cover" aria-hidden="true"><use href="#meridian"/></svg><span><b data-show="title"></b><small>Ada Lark</small></span><span class="num" data-show="length"></span></div>
+          <div class="up-next"><span class="label">Up next</span><span class="num">ends <span data-show="ends"></span></span></div>
+          <div class="queue-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="split" id="search">
+    <div>
+      <h2>Quick Search</h2>
+      <p class="lead">Press <kbd>⌘K</kbd> to find albums, songs, artists and playlists.</p>
+      <ul class="facts">
+        <li><b>Return</b> plays the selected result.</li>
+        <li><b>Option-Return</b> plays it next, and Command-Return adds it to the queue.</li>
+        <li><b>Right Arrow</b> opens its page.</li>
+        <li><b>Commands</b> such as Shuffle Library and New Playlist are in the same list.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="card app search">
+        <div class="field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>un<span class="num">esc</span></div>
+        <div class="label">Albums</div>
+        <div class="song selected"><svg class="cover" aria-hidden="true"><use href="#undertow"/></svg><span><b>Undertow</b><small>Glass Harbor</small></span><span class="num">play ↩</span></div>
+        <div class="label">Songs</div>
+        <div class="song"><svg class="cover" aria-hidden="true"><use href="#analog"/></svg><span><b>Undersea cable</b><small>Salt &amp; Circuitry</small></span><span class="num">4:12</span></div>
+        <div class="song"><svg class="cover" aria-hidden="true"><use href="#aurora"/></svg><span><b>Until the snow</b><small>Fjordlight</small></span><span class="num">3:38</span></div>
+        <div class="label">Playlists</div>
+        <div class="song"><svg class="cover" aria-hidden="true"><use href="#meridian"/></svg><span><b>Unwind</b><small>31 songs</small></span><span class="num"></span></div>
+        <div class="keys num"><span>↩ play</span><span>⌥↩ play next</span><span>⌘↩ queue</span><span>→ open</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="split" id="mini-player">
+    <div>
+      <h2>Mini player</h2>
+      <p class="lead">A small window with the cover, playback buttons and position. It stays above other windows.</p>
+      <ul class="facts">
+        <li><b>Shortcut.</b> ⇧⌘M shows and hides it.</li>
+        <li><b>Menu bar.</b> The menu bar icon opens a player with the next three songs.</li>
+        <li><b>System controls.</b> Media keys and Control Center work.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="card app mini">
+        <svg class="cover" aria-hidden="true"><use href="#meridian"/></svg>
+        <div class="song"><span><b data-show="title"></b><small>Ada Lark</small></span>
+          <div class="transport">
+            <button data-do="previous" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5.5v13a1 1 0 0 1-1.55.83L7 13v5H5V6h2v5l9.45-6.33A1 1 0 0 1 18 5.5z"/></svg></button>
+            <button data-do="toggle" class="play" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+            <button data-do="next" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13a1 1 0 0 0 1.55.83L17 13v5h2V6h-2v5L7.55 4.67A1 1 0 0 0 6 5.5z"/></svg></button>
+          </div>
+        </div>
+        <div class="scrub"><span class="num" data-show="position"></span><div class="bar"><i></i></div><span class="num" data-show="length"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="split top" id="library">
+    <h2>Library</h2>
     <dl>
-      <div><dt>Version</dt><dd><span class="app-version">0.1.2</span></dd></div>
-      <div><dt>Platform</dt><dd>macOS 14 Sonoma or later</dd></div>
-      <div><dt>Server</dt><dd>OpenSubsonic — Navidrome, Gonic, LMS, Astiga, …</dd></div>
-      <div><dt>Formats</dt><dd>FLAC · MP3 · AAC · WAV · AIFF · more</dd></div>
-      <div><dt>Engine</dt><dd>Swift 6, strict concurrency, AppKit-core track table</dd></div>
-      <div><dt>Dependencies</dt><dd>Apple frameworks only — zero third-party</dd></div>
-      <div><dt>Distribution</dt><dd>Free direct download · <a href="https://apps.apple.com/app/id6795956982">Mac App Store</a></dd></div>
-      <div><dt>License</dt><dd>MIT</dd></div>
+      <div><dt>Songs</dt><dd>All songs in one sortable list, with filters for genre, artist and album</dd></div>
+      <div><dt>Albums</dt><dd>A grid, with filters for genre and decade</dd></div>
+      <div><dt>Artists</dt><dd>Albums, top songs, biography and similar artists</dd></div>
+      <div><dt>Playlists</dt><dd>Create, rename, reorder and delete. Changes are saved on the server.</dd></div>
+      <div><dt>Stars</dt><dd>For songs and albums, saved on the server</dd></div>
+      <div><dt>Radio</dt><dd>A mix of similar songs, starting from a song or an artist</dd></div>
+      <div><dt>Shuffle</dt><dd>Random songs from the library, or whole albums in random order</dd></div>
+      <div><dt>Scrobbling</dt><dd>Plays are reported to the server. This can be turned off.</dd></div>
     </dl>
   </section>
 
-  <section class="install reveal" id="install">
-    <div class="section-head">
-      <span class="index">04</span>
-      <h2>Up and running in a minute</h2>
-    </div>
-    <ol class="steps">
-      <li>
-        <h3>Download</h3>
-        <p>Grab <code>Hydrophone-<span class="app-version">0.1.2</span>.zip</code> from the <a href="https://github.com/thijsw/hydrophone/releases/latest">latest release</a>, unzip, drop it in <code>/Applications</code>. It opens right away — no security warnings.</p>
-      </li>
-      <li>
-        <h3>Connect</h3>
-        <p>Open <strong>Settings → Connection</strong> (<kbd>⌘,</kbd>), enter your server address and credentials, hit <strong>Test Connection</strong>.</p>
-      </li>
-      <li>
-        <h3>Play</h3>
-        <p>Credentials go straight to the Keychain — your password never travels in a URL. Your whole library, one <kbd>⏎</kbd> away.</p>
-      </li>
-    </ol>
-    <div class="cta center">
-      <a class="btn-primary" href="https://github.com/thijsw/hydrophone/releases/latest">Download Hydrophone</a>
+  <section class="split top" id="details">
+    <h2>Requirements and details</h2>
+    <dl>
+      <div><dt>Mac</dt><dd>macOS 14 Sonoma or later</dd></div>
+      <div><dt>Server</dt><dd>Navidrome, Gonic, LMS, Astiga or another OpenSubsonic server</dd></div>
+      <div><dt>Formats</dt><dd>FLAC, ALAC, MP3, AAC, WAV and AIFF</dd></div>
+      <div><dt>Sign-in</dt><dd>Password or API key, stored in the Mac’s keychain</dd></div>
+      <div><dt>Permissions</dt><dd>Sandboxed, with network access only</dd></div>
+      <div><dt>Accessibility</dt><dd>VoiceOver and keyboard control</dd></div>
+      <div><dt>Appearance</dt><dd>Light and dark</dd></div>
+      <div><dt>Demo</dt><dd>Sign in to the public Navidrome demo if you have no server</dd></div>
+      <div><dt>License</dt><dd>MIT, <a href="https://github.com/thijsw/hydrophone">source on GitHub</a></dd></div>
+    </dl>
+  </section>
+
+  <section class="split top" id="changelog">
+    <h2>Changelog</h2>
+    <div class="releases">
+      <h3>1.0 <time datetime="2026-12-23">December 23, 2026</time></h3>
+      <ul>
+        <li>New design for every screen, and a new icon.</li>
+        <li>Quick Search with ⌘K.</li>
+        <li>Songs lists the whole library, with filters. They replace the column browser.</li>
+        <li>Mini player, and a new menu bar player.</li>
+        <li>The queue shows the start time of each song.</li>
+        <li>Sign-in moved from Settings to the main window.</li>
+        <li>AAC and ALAC files play without gaps, and FLAC files play to the last sample.</li>
+        <li>Changes to the queue just before a song ends decide what plays next.</li>
+        <li>Interrupted streams resume, and the Mac can sleep when playback is paused.</li>
+        <li>Requests to the server, which include a login token, are no longer stored in a cache file on the Mac. The file left by earlier versions is deleted.</li>
+      </ul>
+      <details>
+        <summary>Earlier versions</summary>
+        <h3>0.6.2 <time datetime="2026-08-13">August 13, 2026</time></h3>
+        <ul>
+          <li>The Window menu lists the main window, so it can be reopened after closing it.</li>
+        </ul>
+        <h3>0.6.1 <time datetime="2026-08-05">August 5, 2026</time></h3>
+        <ul>
+          <li>Fixed the app icon, which had a white square behind it.</li>
+        </ul>
+        <h3>0.6.0 <time datetime="2026-07-29">July 29, 2026</time></h3>
+        <ul>
+          <li>Sonicwave is renamed to Hydrophone, with a new icon. If you used Sonicwave, sign in to your server again and delete the old app.</li>
+          <li>The artwork in the Now Playing panel can be collapsed to make room for the queue.</li>
+          <li>Cover art is cached per album, and failed downloads are retried.</li>
+          <li>Fixed grids that skipped while scrolling at some window widths.</li>
+          <li>Clicking the current sidebar item returns to its first page.</li>
+          <li>Reading ahead is limited to 8–15 seconds of audio. This fixes tracks that were skipped on unstable connections.</li>
+        </ul>
+        <h3>0.5.1 <time datetime="2026-07-18">July 18, 2026</time></h3>
+        <ul>
+          <li>Going back restores the selected artist and the scroll position.</li>
+          <li>Fixed songs from the wrong genre showing after switching genres quickly, and lists that were briefly empty while switching or searching.</li>
+          <li>Home recovers when the app was opened offline.</li>
+          <li>Queue positions are saved to the server in the right order.</li>
+          <li>A song added with Play Next stays next when shuffle is turned off.</li>
+          <li>A star that could not be saved is shown as not saved.</li>
+        </ul>
+        <h3>0.5.0 <time datetime="2026-07-18">July 18, 2026</time></h3>
+        <ul>
+          <li>Start Radio, from any song or artist.</li>
+          <li>Artist pages have a portrait, biography and similar artists.</li>
+          <li>Shuffle Albums plays whole albums in random order.</li>
+          <li>Runs on macOS 14. Before, macOS 15 was required.</li>
+          <li>Fixed the order of songs when dragging several into the queue or a playlist.</li>
+        </ul>
+        <h3>0.4.0 <time datetime="2026-07-17">July 17, 2026</time></h3>
+        <ul>
+          <li>Fixed FLAC albums that skipped after half a second per track.</li>
+          <li>Formats the Mac cannot play, such as Ogg Vorbis, are transcoded by the server.</li>
+          <li>Albums can be filtered by genre or decade.</li>
+          <li>Shuffle Library queues 500 random songs.</li>
+          <li>Albums with several discs show disc headings.</li>
+          <li>Cover art downloads respect the rate limits of the server.</li>
+        </ul>
+        <h3>0.3.0 <time datetime="2026-07-15">July 15, 2026</time></h3>
+        <ul>
+          <li>The queue, current song and position are saved on the server and restored on launch.</li>
+          <li>ReplayGain per track or album, with clipping protection.</li>
+          <li>Servers on the local network can be reached over plain HTTP.</li>
+          <li>Playlists of more than about 1,500 songs can be created and reordered.</li>
+        </ul>
+        <h3>0.2.0 <time datetime="2026-07-15">July 15, 2026</time></h3>
+        <ul>
+          <li>Home page with recently played, recently added and most played albums.</li>
+          <li>Scrobbling, on by default.</li>
+          <li>AirPlay devices in the output device list.</li>
+          <li>Update Server Library, in the File menu.</li>
+          <li>Quick Look for cover art, and Show Album in Library (⇧⌘L).</li>
+          <li>The Now Playing panel can be resized.</li>
+          <li>Songs the server cannot stream show an error.</li>
+          <li>Demo server button.</li>
+        </ul>
+        <h3>0.1.2 <time datetime="2026-07-08">July 8, 2026</time></h3>
+        <ul>
+          <li>Corrected the accent colour, and the selection colours in the sidebar and artist list.</li>
+          <li>Track numbers on the album page.</li>
+        </ul>
+        <h3>0.1.1 <time datetime="2026-07-08">July 8, 2026</time></h3>
+        <ul>
+          <li>Opening the Now Playing panel no longer moves the sidebar and toolbar.</li>
+          <li>Album grids stay left-aligned, and the volume slider no longer drags the window.</li>
+        </ul>
+        <h3>0.1.0 <time datetime="2026-07-08">July 8, 2026</time></h3>
+        <ul>
+          <li>First release.</li>
+        </ul>
+        <p><a href="https://github.com/thijsw/hydrophone/releases">All releases on GitHub</a></p>
+      </details>
     </div>
   </section>
 
-  <section class="changelog reveal" id="changelog">
-    <div class="section-head">
-      <span class="index">05</span>
-      <h2>Changelog</h2>
+  <section class="split" id="download">
+    <img class="icon" src="assets/icon.svg" width="340" height="340" alt="Hydrophone app icon">
+    <div>
+      <h2>Download Hydrophone</h2>
+      <p class="lead">Free. Version <span class="app-version">0.6.2</span> for macOS 14 or later.</p>
+      <div class="buttons">
+        <a class="button filled" href="https://github.com/thijsw/hydrophone/releases/latest">Download for Mac</a>
+        <a class="button" href="https://apps.apple.com/app/id6795956982">Mac App Store</a>
+      </div>
     </div>
-
-    <article class="release">
-      <header>
-        <span class="release-ver">0.6.2</span>
-        <time datetime="2026-08-13">August 13, 2026</time>
-        <span class="release-badge">Latest</span>
-      </header>
-      <ul>
-        <li><strong>The main window comes back</strong> — closing it used to leave no way to reopen it short of relaunching (&#8984;N makes playlists here, like Music). The Window menu now lists <em>Hydrophone</em>, so a closed window is one click away — and the menu-bar mini player keeps playing either way.</li>
-      </ul>
-    </article>
-
-    <article class="release">
-      <header>
-        <span class="release-ver">0.6.1</span>
-        <time datetime="2026-08-05">August 5, 2026</time>
-      </header>
-      <ul>
-        <li><strong>The icon gets its corners back</strong> — 0.6.0&rsquo;s icon shipped flattened onto a white square. It&rsquo;s now rendered as drawn: the dusk squircle floating on transparency, at home in the Dock again.</li>
-      </ul>
-    </article>
-
-    <article class="release">
-      <header>
-        <span class="release-ver">0.6.0</span>
-        <time datetime="2026-07-29">July 29, 2026</time>
-      </header>
-      <ul>
-        <li><strong>Sonicwave is now Hydrophone</strong> — new name, new domain, and a new app icon: a play button floating half-submerged at dusk. Coming from Sonicwave? Reconnect to your server once and delete the old app.</li>
-        <li><strong>Queue-first Now Playing</strong> — collapse the big artwork card to a compact strip and let the play queue take the whole panel; the choice persists.</li>
-        <li><strong>Cover art, once per album</strong> — the cache is now album-keyed, so a queued album shows every thumbnail instantly from a single download, and transient fetch failures retry instead of leaving gray tiles.</li>
-        <li><strong>Smooth scrolling</strong> — fixed a long-standing glitch where grids could visibly skip ~100&nbsp;px mid-scroll at certain window widths.</li>
-        <li><strong>Sidebar navigation</strong> — clicking the section you&rsquo;re already in returns to its root, like tapping the current tab in iOS Music.</li>
-        <li><strong>Streaming keeps its memory flat</strong> — read-ahead now honestly holds its 8&ndash;15&nbsp;s cap instead of buffering whole tracks, fixing a rare silent track-skip on flaky connections.</li>
-      </ul>
-    </article>
-
-    <article class="release">
-      <header>
-        <span class="release-ver">0.5.1</span>
-        <time datetime="2026-07-18">July 18, 2026</time>
-      </header>
-      <ul>
-        <li><strong>Back means back</strong> — returning from an album now lands exactly where you left: the selected artist, your scroll position in Albums, Home and artist pages, even an expanded artist bio.</li>
-        <li><strong>Reliability sweep</strong> — a systematic audit fixed ten subtle bugs: fast genre-switching can no longer show the wrong genre&rsquo;s songs, quick artist/album switches and mid-typing searches no longer flash empty, and Home recovers gracefully from an offline launch.</li>
-        <li><strong>Cross-device resume, more accurate</strong> — rapid track-skipping could save an older queue position over a newer one; saves are now strictly ordered.</li>
-        <li><strong>Queue edits respect shuffle</strong> — a track queued with &ldquo;Play Next&rdquo; during shuffle stays next when shuffle turns off; a failed favorite-toggle now rolls back instead of showing the wrong star.</li>
-      </ul>
-    </article>
-
-    <article class="release">
-      <header>
-        <span class="release-ver">0.5.0</span>
-        <time datetime="2026-07-18">July 18, 2026</time>
-      </header>
-      <ul>
-        <li><strong>Start Radio</strong> — right-click any song or artist for a similar-songs mix, seeded by your server&rsquo;s metadata agent (Last.fm or Navidrome&rsquo;s sonic analysis). No agent? It falls back to top songs, then an artist shuffle — the button always plays.</li>
-        <li><strong>Artist pages grew up</strong> — portrait, expandable biography, an Artist Radio button, and a Similar Artists shelf that navigates in place.</li>
-        <li><strong>Shuffle Albums</strong> — whole albums back-to-back in random order, from the Controls menu or the Albums grid. Respects your genre/decade filter.</li>
-        <li><strong>Runs on macOS 14 Sonoma</strong> — the minimum system dropped from macOS 15, welcoming 2018–2019 MacBook Airs back in.</li>
-        <li>Fixed: dragging multiple songs into Up Next or a playlist scrambled their order.</li>
-      </ul>
-    </article>
-
-    <article class="release">
-      <header>
-        <span class="release-ver">0.4.0</span>
-        <time datetime="2026-07-17">July 17, 2026</time>
-      </header>
-      <ul>
-        <li><strong>FLAC playback, actually fixed</strong> — a subtle decoder bug made FLAC albums play ~half a second per track, then skip on. They now stream gapless like everything else.</li>
-        <li><strong>Unplayable formats play anyway</strong> — Ogg Vorbis and friends fall back to server transcoding automatically, whole album included.</li>
-        <li><strong>Filter the Albums grid</strong> by genre or decade; <strong>Shuffle Library</strong> queues a fresh 500-song mix of everything.</li>
-        <li><strong>Disc headers</strong> on multi-disc albums, with disc subtitles when tagged.</li>
-        <li>Cover-art fetching respects server rate limits (capped, with backoff) — no more permanently blank covers.</li>
-      </ul>
-    </article>
-
-    <article class="release">
-      <header>
-        <span class="release-ver">0.3.0</span>
-        <time datetime="2026-07-15">July 15, 2026</time>
-      </header>
-      <ul>
-        <li><strong>Your queue survives a relaunch</strong> — the queue, current track and playhead save to your server and come back paused, exactly as left. Other clients can resume the same session.</li>
-        <li><strong>Volume normalization</strong> (Settings → Playback) — even out loudness with your files&rsquo; ReplayGain tags, by track or by album, with peak protection so nothing clips.</li>
-        <li><strong>Plain-HTTP home servers connect now</strong> — addresses like <code>http://nas.local</code> were silently blocked by macOS; local plain-HTTP is allowed, and non-local <code>http://</code> fails with a clear message.</li>
-        <li><strong>Huge playlists no longer fail</strong> — creating or reordering past ~1,500 tracks now travels as a POST body instead of an over-long URL.</li>
-      </ul>
-    </article>
-
-    <article class="release">
-      <header>
-        <span class="release-ver">0.2.0</span>
-        <time datetime="2026-07-15">July 15, 2026</time>
-      </header>
-      <ul>
-        <li><strong>Home page</strong> — a time-of-day greeting, a &ldquo;Jump Back In&rdquo; card for your last album, and Keep Listening, Recently Added, Most Played and Random shelves.</li>
-        <li><strong>Scrobbling</strong>, on by default — play counts and Recently Played stay in sync with your server (Last.fm rules).</li>
-        <li><strong>AirPlay outputs</strong> appear in the device picker, properly labeled and rate-handled.</li>
-        <li><strong>Library scan</strong> from the app: File → Update Server Library, with live progress in Settings.</li>
-        <li><strong>Quick Look</strong> the cover at full resolution; <strong>Show Album in Library</strong> (⇧⌘L) jumps from the playing track to its album.</li>
-        <li>The Now Playing panel is <strong>resizable</strong>; tracks the server can&rsquo;t stream now explain themselves instead of failing silently.</li>
-        <li><strong>Use Demo Server</strong> — try Hydrophone with one click, no server required.</li>
-      </ul>
-    </article>
-
-    <article class="release">
-      <header>
-        <span class="release-ver">0.1.2</span>
-        <time datetime="2026-07-08">July 8, 2026</time>
-      </header>
-      <ul>
-        <li>The accent red is back to its intended vividness (the color lives outside the sRGB gamut — the asset is now tagged Display P3).</li>
-        <li>Music-style sidebar selection pill; accent-red selections in the artist list.</li>
-        <li>Track-number column on the album page, disc-aware and doubling as the now-playing speaker column.</li>
-      </ul>
-    </article>
-
-    <article class="release">
-      <header>
-        <span class="release-ver">0.1.1</span>
-        <time datetime="2026-07-08">July 8, 2026</time>
-      </header>
-      <ul>
-        <li>Toggling the Now Playing panel leaves the sidebar and toolbar perfectly still.</li>
-        <li>Album grids stay left-aligned at every window width; the volume slider no longer drags the window.</li>
-      </ul>
-    </article>
-
-    <article class="release">
-      <header>
-        <span class="release-ver">0.1.0</span>
-        <time datetime="2026-07-08">July 8, 2026</time>
-      </header>
-      <ul>
-        <li>First public release — gapless playback, sample-rate matching, the dense track table, column browser, Up Next, server playlists, search, menu-bar player.</li>
-      </ul>
-    </article>
-
-    <p class="changelog-more"><a href="https://github.com/thijsw/hydrophone/releases">Full release notes on GitHub →</a></p>
   </section>
 </main>
 
-<footer>
-  <p>Hydrophone is MIT-licensed and built with Apple frameworks only.</p>
-  <nav>
-    <a href="https://github.com/thijsw/hydrophone">GitHub</a>
-    <a href="https://github.com/thijsw/hydrophone/releases">Releases</a>
-    <a href="https://opensubsonic.netlify.app/">OpenSubsonic</a>
-    <a href="https://www.navidrome.org/">Navidrome</a>
-    <a href="privacy.html">Privacy</a>
-  </nav>
+<footer class="page">
+  <p>Hydrophone is open source under the MIT license.</p>
+  <a href="https://github.com/thijsw/hydrophone">GitHub</a>
+  <a href="https://opensubsonic.netlify.app/">OpenSubsonic</a>
+  <a href="https://www.navidrome.org/">Navidrome</a>
+  <a href="privacy.html">Privacy</a>
 </footer>
 
-<script>
-  // LCD: tick the counter and progress from 1:29 toward 3:27, then loop.
-  (function () {
-    var t = 89, total = 207;
-    var time = document.getElementById('lcd-time');
-    var bar = document.getElementById('lcd-bar');
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      bar.style.width = (t / total * 100) + '%';
-      return;
-    }
-    setInterval(function () {
-      t = t >= total ? 0 : t + 1;
-      time.textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
-      bar.style.width = (t / total * 100) + '%';
-    }, 1000);
-  })();
-
-  // Scroll reveals
-  (function () {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
-      });
-    }, { threshold: 0.15 });
-    document.querySelectorAll('.reveal').forEach(function (el) { io.observe(el); });
-  })();
-</script>
+<script src="demo.js"></script>
 </body>
 </html>

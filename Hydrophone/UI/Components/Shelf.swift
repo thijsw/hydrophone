@@ -1,54 +1,68 @@
 import SwiftUI
 
-/// A titled horizontal scroller of tappable tiles — the shelf rows on the
-/// Home, Favorites and Search screens. `accessory` sits at the header's
-/// trailing edge (e.g. Home's re-roll button).
-struct Shelf<Content: View>: View {
+/// A titled row of tiles that scrolls sideways. `accessory` sits at the
+/// header's trailing edge (e.g. Home's re-roll button).
+struct Shelf<Accessory: View, Content: View>: View {
     let title: String
-    var accessory: AnyView?
+    @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(title).font(.headline)
+                SectionTitle(title)
                 Spacer()
                 accessory
             }
-            .padding(.horizontal).padding(.top, 10)
+            .padding(.horizontal, 24)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 14) { content }
-                    .padding(.horizontal).padding(.bottom, 10)
+                // Room around the tiles for their hover plates.
+                HStack(alignment: .top, spacing: 20) { content }
+                    .padding(.horizontal, 24).padding(.vertical, 10)
             }
         }
     }
 }
 
-/// Album-cover shelf; selecting a cover pushes the album's track list.
-/// `tileSize` lets a page vary shelf prominence (Home's featured row runs
-/// larger than the standard 110pt).
-struct AlbumShelf: View {
-    var title = "Albums"
+extension Shelf where Accessory == EmptyView {
+    init(title: String, @ViewBuilder content: () -> Content) {
+        self.init(title: title, accessory: { EmptyView() }, content: content)
+    }
+}
+
+struct AlbumShelf<Accessory: View>: View {
+    let title: String
     let albums: [Album]
-    var tileSize: CGFloat = 110
-    var accessory: AnyView?
-    @Environment(Navigator.self) private var navigator
+    @ViewBuilder var accessory: Accessory
 
     var body: some View {
-        Shelf(title: title, accessory: accessory) {
-            ForEach(albums) { album in
-                Button { navigator.openAlbum(album) } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ArtworkView(coverArt: album.coverArt, cacheKey: album.artworkKey,
-                                    size: tileSize, cornerRadius: 8)
-                        Text(album.name).font(.caption).lineLimit(1)
-                        Text(album.artist ?? "—").font(.caption2)
-                            .foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    .frame(width: tileSize, alignment: .leading)
-                }
-                .buttonStyle(.plain)
-            }
+        Shelf(title: title) { accessory } content: {
+            ForEach(albums) { AlbumTile(album: $0, subtitle: $0.artist ?? "—").frame(width: 132) }
+        }
+    }
+}
+
+extension AlbumShelf where Accessory == EmptyView {
+    init(title: String = "Albums", albums: [Album]) {
+        self.init(title: title, albums: albums) { EmptyView() }
+    }
+}
+
+/// Songs among other things on a scrolling page.
+struct SongsSection: View {
+    var title = "Songs"
+    let tracks: [Song]
+    let columns: [TrackColumn]
+    /// Name to remember the sort order under.
+    var autosaveKey: String?
+    /// Remember how far the page was scrolled, too.
+    var remembersScroll = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionTitle(title).padding(.horizontal, 24)
+            TrackTableView(tracks: tracks, columns: columns, sortAutosaveKey: autosaveKey,
+                           scrollAutosaveKey: remembersScroll ? autosaveKey : nil, fitsContent: true)
         }
     }
 }

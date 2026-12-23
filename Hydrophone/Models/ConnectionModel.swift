@@ -1,8 +1,8 @@
 import Foundation
 import Observation
 
-/// Observable server-connection + authentication state. Backs the Settings
-/// window and gates library loading.
+/// Observable server-connection + authentication state. Backs the sign-in
+/// screen and Settings.
 @MainActor
 @Observable
 final class ConnectionModel {
@@ -16,20 +16,32 @@ final class ConnectionModel {
     private(set) var state: State = .unconfigured
 
     var isConnected: Bool {
-        if case .connected = state { return true }
+        if case .connected = state { return !isSigningIn }
         return false
     }
 
-    // Editable form fields (bound by the Settings UI).
+    /// The main window shows the sign-in form in place of the library.
+    private(set) var isSigningIn: Bool
+
+    // The sign-in form.
     var serverAddress: String = ""
     var username: String = ""
     var secret: String = ""
     var authMethod: ServerCredentials.AuthMethod = .tokenSalt
 
     /// Transcoding preferences (persisted in UserDefaults, applied at stream time).
-    var transcodeEnabled: Bool
-    var transcodeFormat: String
-    var transcodeMaxBitRate: Int
+    var transcodeEnabled: Bool { didSet { persistTranscodePrefs() } }
+    var transcodeFormat: String { didSet { persistTranscodePrefs() } }
+    var transcodeMaxBitRate: Int { didSet { persistTranscodePrefs() } }
+
+    /// What the server sends: a format to convert to, or nil for the original file.
+    var streamFormat: String? {
+        get { transcodeEnabled ? transcodeFormat : nil }
+        set {
+            transcodeEnabled = newValue != nil
+            if let newValue { transcodeFormat = newValue }
+        }
+    }
 
     /// Called when the saved account changes (another server or user, or
     /// disconnected), before the new state is published.
@@ -48,13 +60,17 @@ final class ConnectionModel {
         self.transcodeMaxBitRate = defaults.integer(forKey: "transcodeMaxBitRate") == 0
             ? 320 : defaults.integer(forKey: "transcodeMaxBitRate")
 
-        if let existing = credentials.load() {
-            serverAddress = existing.baseURL.absoluteString
-            username = existing.username
-            secret = existing.secret
-            authMethod = existing.authMethod
-            state = .unconfigured // verified lazily via refresh()
-        }
+        isSigningIn = credentials.load() == nil
+        fillForm() // verified later, by refresh()
+    }
+
+    /// Put the saved account in the form.
+    private func fillForm() {
+        guard let saved = credentials.load() else { return }
+        serverAddress = saved.baseURL.absoluteString
+        username = saved.username
+        secret = saved.secret
+        authMethod = saved.authMethod
     }
 
     var isConfigured: Bool { credentials.load() != nil }
@@ -62,7 +78,9 @@ final class ConnectionModel {
     /// Build credentials from the current form, or nil if the form is invalid.
     private func formCredentials() -> ServerCredentials? {
         guard let url = Self.normalizedBaseURL(from: serverAddress) else { return nil }
-        return ServerCredentials(baseURL: url, username: username, secret: secret, authMethod: authMethod)
+        // An API key says by itself whose it is.
+        return ServerCredentials(baseURL: url, username: authMethod == .apiKey ? "" : username,
+                                 secret: secret, authMethod: authMethod)
     }
 
     /// Normalize a user-entered server address into a clean API base URL:
@@ -87,39 +105,33 @@ final class ConnectionModel {
         return comps.url
     }
 
-    /// Verify the current form against the server without persisting.
-    func testConnection() async {
-        if let (_, info) = await verifyForm() { state = .connected(info) }
-    }
-
-    /// Test then persist the credentials to the Keychain on success.
-    func saveAndConnect() async {
+    /// Try the form, and keep the account when the server accepts it.
+    func signIn() async {
         guard let (candidate, info) = await verifyForm() else { return }
         do {
             let previous = credentials.load()
             try credentials.save(candidate)
-            persistTranscodePrefs()
             // Re-scope the artwork cache to the (possibly new) server.
             ArtworkCache.shared.setServer(baseURL: candidate.baseURL)
             if previous?.isSameAccount(as: candidate) != true { onAccountChange?() }
             state = .connected(info)
+            isSigningIn = false
         } catch {
             state = .failed(error.localizedDescription)
         }
     }
 
-    /// Shared preamble of the two calls above: validate the form fields and
-    /// verify them against the server, reporting failures via `state`.
+    /// Check the form and try it on the server, reporting failures via `state`.
     private func verifyForm() async -> (ServerCredentials, ServerInfo)? {
         guard let candidate = formCredentials() else {
-            state = .failed("Enter a valid server address (including http:// or https://).")
+            state = .failed("That isn’t a valid server address.")
             return nil
         }
         state = .connecting
         do {
             return (candidate, try await client.testConnection(candidate))
         } catch {
-            state = .failed(error.userMessage)
+            state = Task.isCancelled ? .unconfigured : .failed(error.userMessage)
             return nil
         }
     }
@@ -133,14 +145,31 @@ final class ConnectionModel {
             state = .connected(info)
         } catch {
             state = .failed(error.userMessage)
+            // Such as a password changed on the server.
+            if error.isAuthFailure { isSigningIn = true }
         }
     }
 
-    func disconnect() {
+    /// Show the form with the current account, which stays until another
+    /// sign-in succeeds.
+    func changeAccount() {
+        fillForm()
+        isSigningIn = true
+    }
+
+    func cancelSignIn() async {
+        fillForm()
+        isSigningIn = false
+        await refresh()
+    }
+
+    func signOut() {
         try? credentials.clear()
+        secret = ""
         ArtworkCache.shared.setServer(baseURL: nil)
         onAccountChange?()
         state = .unconfigured
+        isSigningIn = true
     }
 
     /// Feedback from the last library-scan trigger (shown in Settings).
@@ -159,7 +188,7 @@ final class ConnectionModel {
         }
     }
 
-    func persistTranscodePrefs() {
+    private func persistTranscodePrefs() {
         let defaults = UserDefaults.standard
         defaults.set(transcodeEnabled, forKey: "transcodeEnabled")
         defaults.set(transcodeFormat, forKey: "transcodeFormat")

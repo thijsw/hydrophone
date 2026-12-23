@@ -107,6 +107,7 @@ final class LiveEngine {
         case let .wantNext(token): log.append(.wantNext(token))
         case .ended: log.append(.ended)
         case let .failed(message): log.append(.failed(message))
+        case .outputChanged: break
         case let .position(time, _): position = time
         }
     }

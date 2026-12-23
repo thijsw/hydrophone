@@ -6,7 +6,7 @@ enum SidebarSelection: Hashable {
     case albums
     case artists
     case songs
-    case favorites
+    case starred
     case playlist(id: String)
 }
 
@@ -19,7 +19,7 @@ extension SidebarSelection: RawRepresentable {
         case "albums": self = .albums
         case "artists": self = .artists
         case "songs": self = .songs
-        case "favorites": self = .favorites
+        case "starred": self = .starred
         default:
             guard rawValue.hasPrefix("playlist:") else { return nil }
             self = .playlist(id: String(rawValue.dropFirst("playlist:".count)))
@@ -32,7 +32,7 @@ extension SidebarSelection: RawRepresentable {
         case .albums: "albums"
         case .artists: "artists"
         case .songs: "songs"
-        case .favorites: "favorites"
+        case .starred: "starred"
         case .playlist(let id): "playlist:\(id)"
         }
     }

@@ -12,16 +12,21 @@ struct ArtworkView: View {
     /// SF Symbol shown while there is no artwork (branding surfaces pass the
     /// app icon's waveform).
     var placeholderSymbol: String = "music.note"
+    /// With a title, a missing cover becomes a `GlyphCover` instead.
+    var title: String?
 
     @State private var image: NSImage?
+    /// The lookup finished without a cover (as opposed to still loading).
+    @State private var isMissing = false
 
     init(coverArt: String?, cacheKey: String? = nil, size: CGFloat, cornerRadius: CGFloat = 6,
-         placeholderSymbol: String = "music.note") {
+         placeholderSymbol: String = "music.note", title: String? = nil) {
         self.coverArt = coverArt
         self.cacheKey = cacheKey
         self.size = size
         self.cornerRadius = cornerRadius
         self.placeholderSymbol = placeholderSymbol
+        self.title = title
         // Seed from any already-cached variant so cached art shows immediately
         // (no placeholder flash when the same art is shown at a different size).
         _image = State(initialValue: ArtworkCache.shared.cachedVariant(key: cacheKey ?? coverArt))
@@ -40,6 +45,12 @@ struct ArtworkView: View {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
+            } else if let title {
+                if isMissing {
+                    GlyphCover(title: title, size: size, isRound: cornerRadius * 2 >= size)
+                } else {
+                    Rectangle().fill(.hover)
+                }
             } else {
                 RoundedRectangle(cornerRadius: cornerRadius)
                     .fill(.quaternary)
@@ -66,6 +77,7 @@ struct ArtworkView: View {
                                                            size: fetchPixels) {
                 image = exact
             }
+            isMissing = image == nil
         }
     }
 }

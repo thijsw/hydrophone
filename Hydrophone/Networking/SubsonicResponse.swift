@@ -136,7 +136,7 @@ struct ArtistIndex: Decodable, Sendable {
     var artist: [Artist]?
 }
 
-/// `getStarred2` payload: both kinds of favorite in one response.
+/// `getStarred2` payload: albums and songs in one response.
 struct StarredContent: Decodable, Sendable {
     var album: [Album]?
     var song: [Song]?

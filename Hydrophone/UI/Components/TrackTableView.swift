@@ -2,10 +2,9 @@ import SwiftUI
 import AppKit
 
 /// The app's single track list, used everywhere (Songs, album/genre/playlist
-/// detail, favorites, search). A thin SwiftUI wrapper over the AppKit-backed
-/// `MusicTrackTable`, which provides Music-faithful behavior: edge-to-edge
-/// stripes, double-click-to-play, Return-to-play, a now-playing speaker column,
-/// click-to-sort headers, drag-to-playlist, and a favorite column. Supplying
+/// detail, Starred, search). A thin SwiftUI wrapper over the AppKit-backed
+/// `MusicTrackTable`: double-click-to-play, Return-to-play, a now-playing
+/// indicator, click-to-sort headers, drag-to-playlist, and a star column. Supplying
 /// `onMovePlaylist`/`onRemoveFromPlaylist` switches it to playlist mode (no
 /// sorting; the context menu offers reorder + remove).
 struct TrackTableView: View {
@@ -13,8 +12,10 @@ struct TrackTableView: View {
     /// Content columns to show, in order — specified explicitly per call site.
     let columns: [TrackColumn]
     /// When set, the table's sort key/direction persist across launches under
-    /// this name (one slot per view kind, e.g. "songs", "favorites").
+    /// this name (one slot per view kind, e.g. "songs", "starred").
     var sortAutosaveKey: String?
+    /// Sort to start with while none is persisted.
+    var initialSort: TrackColumn?
     /// When set, the scroll offset persists too — only for views whose content
     /// is stable across launches (see `MusicTrackTable.scrollAutosaveKey`).
     var scrollAutosaveKey: String?
@@ -23,6 +24,10 @@ struct TrackTableView: View {
     /// Disc → subtitle; non-nil opts into disc group headers on multi-disc
     /// content (the album page passes this).
     var discHeaders: [Int: String]?
+
+    var onSelectionChange: ([Song]) -> Void = { _ in }
+    /// Show every row at once, for a table inside a scrolling page.
+    var fitsContent = false
 
     @Environment(AppModel.self) private var app
     @Environment(LibraryModel.self) private var library
@@ -43,18 +48,23 @@ struct TrackTableView: View {
             tracks: tracks,
             sortable: !isPlaylist,
             sortAutosaveKey: isPlaylist ? nil : sortAutosaveKey,
+            initialSort: initialSort,
             scrollAutosaveKey: isPlaylist ? nil : scrollAutosaveKey,
             columns: columns,
             discHeaders: discHeaders,
             nowPlayingID: player.currentTrack?.id,
+            isPlaying: player.isPlaying,
+            fitsContent: fitsContent,
             starSignature: library.starSignature,
             selection: $selection,
-            isFavorite: { library.isStarred($0) },
+            onSelectionChange: onSelectionChange,
+            isStarred: { library.isStarred($0) },
             onPlay: { displayed, index in player.play(tracks: displayed, startAt: index) },
             onPlayNext: { song in player.playNext([song]) },
-            onToggleFavorite: { song in toggleStar([song.id], star: !library.isStarred(song)) },
+            onToggleStar: { song in toggleStar([song.id], star: !library.isStarred(song)) },
             makeMenu: { displayed, indices in buildMenu(displayed, indices) }
         )
+        .padding(.horizontal, 12)
         .sheet(item: $infoSong) { song in
             TrackInfoView(song: song)
         }
@@ -83,13 +93,13 @@ struct TrackTableView: View {
             player.play(tracks: displayed, startAt: indices.min() ?? 0)
         })
         menu.addItem(ClosureMenuItem(title: "Play Next") { player.playNext(chosen) })
-        menu.addItem(ClosureMenuItem(title: "Add to Up Next") { player.enqueue(chosen) })
+        menu.addItem(ClosureMenuItem(title: "Add to Queue") { player.enqueue(chosen) })
         menu.addItem(.separator())
 
         menu.addItem(addToPlaylistItem(chosen))
 
         let allStarred = chosen.allSatisfy { library.isStarred($0) }
-        menu.addItem(ClosureMenuItem(title: allStarred ? "Remove from Favorites" : "Add to Favorites") {
+        menu.addItem(ClosureMenuItem(title: allStarred ? "Unstar" : "Star") {
             toggleStar(chosen.map(\.id), star: !allStarred)
         })
 
@@ -178,11 +188,10 @@ struct TrackTableView: View {
 
 func formatTime(_ seconds: Int?) -> String {
     guard let seconds, seconds > 0 else { return "—" }
-    let minutes = seconds / 60
-    let remainder = seconds % 60
-    return String(format: "%d:%02d", minutes, remainder)
+    return formatTime(TimeInterval(seconds))
 }
 
+/// A place in a song, so zero is a time like any other.
 func formatTime(_ seconds: TimeInterval) -> String {
-    formatTime(Int(seconds.rounded()))
+    String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60)
 }

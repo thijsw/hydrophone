@@ -10,7 +10,8 @@ import SwiftUI
 struct AlignedAdaptiveGrid<Content: View>: View {
     var tileMinimum: CGFloat
     var spacing: CGFloat
-    @ViewBuilder var content: () -> Content
+    /// Gets the number of columns, for callers that want full rows only.
+    @ViewBuilder var content: (_ columns: Int) -> Content
 
     @State private var columnCount = 4
 
@@ -18,7 +19,7 @@ struct AlignedAdaptiveGrid<Content: View>: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing),
                                  count: columnCount),
                   spacing: spacing) {
-            content()
+            content(columnCount)
         }
         // Marks the grid's children as scroll targets so an enclosing
         // ScrollView can track/restore position by id (Albums grid).

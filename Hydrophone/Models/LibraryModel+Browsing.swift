@@ -1,10 +1,22 @@
 import Foundation
 
-// MARK: - Contents of an album, artist or genre
+// MARK: - Contents of an album or artist
 
 extension LibraryModel {
     func songs(forAlbum id: String) async -> [Song] {
         (try? await client.object(.album(id: id), as: Album.self))?.song ?? []
+    }
+
+    /// The songs of several albums, album by album in the order given.
+    func songs(forAlbums albums: [Album]) async -> [Song] {
+        await withTaskGroup(of: (Int, [Song]).self) { group in
+            for (index, album) in albums.enumerated() {
+                group.addTask { (index, await self.songs(forAlbum: album.id)) }
+            }
+            var parts = [[Song]](repeating: [], count: albums.count)
+            for await (index, songs) in group { parts[index] = songs }
+            return parts.flatMap(\.self)
+        }
     }
 
     /// The full album record for an id — used by "Go to Album" from a track,
@@ -13,22 +25,9 @@ extension LibraryModel {
         try? await client.object(.album(id: id), as: Album.self)
     }
 
-    func albums(forArtist id: String) async -> [Album] {
-        (try? await client.object(.artist(id: id), as: Artist.self))?.album ?? []
+    func albums(forArtist id: String) async throws(SubsonicError) -> [Album] {
+        try await client.object(.artist(id: id), as: Artist.self).album ?? []
     }
-
-    func songs(forGenre genre: String) async -> [Song] {
-        // The server caps a page at 500. Bounded so an all-"Rock" library
-        // doesn't turn one click into hundreds of requests.
-        var songs: [Song] = []
-        while songs.count < 5_000, !Task.isCancelled {
-            let page: [Song] = await fetchList(.songsByGenre(genre, count: 500, offset: songs.count))
-            songs += page
-            if page.count < 500 { break }
-        }
-        return songs
-    }
-
 }
 
 // MARK: - Discovery (artist info, radio mixes, album shuffle)

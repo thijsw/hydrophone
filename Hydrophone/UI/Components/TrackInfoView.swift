@@ -54,7 +54,7 @@ struct TrackInfoView: View {
                         fromByteCount: Int64(size), countStyle: .file))
                 }
                 if song.isStarred {
-                    LabeledContent("Favorite", value: "★")
+                    LabeledContent("Starred", value: "★")
                 }
             }
             .formStyle(.grouped)

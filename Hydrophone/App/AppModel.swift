@@ -11,11 +11,14 @@ final class AppModel {
     /// Now-playing source of truth (track, queue, position, transport state).
     let player: PlayerModel
 
-    /// Library browsing state (albums/artists/songs/genres/favorites).
+    /// Library browsing state (albums/artists/songs/genres/stars).
     let library: LibraryModel
 
     /// Server connection + authentication state.
     let connection: ConnectionModel
+
+    /// Where the main window is; the menus go back and forward through it.
+    let navigator = Navigator()
 
     /// Bumped by File → New Playlist (⌘N); the sidebar observes it and opens
     /// its New Playlist prompt (a counter so repeat requests always fire).
@@ -25,55 +28,56 @@ final class AppModel {
         newPlaylistRequests += 1
     }
 
-    /// Bumped by Controls → Show Album in Library (⇧⌘L) and the panel's
-    /// album line; RootView resolves the current track's album and opens it.
-    private(set) var showCurrentAlbumRequests = 0
+    /// Quick search (⌘K) is open.
+    var isQuickSearching = false
 
-    func requestShowCurrentAlbum() {
-        showCurrentAlbumRequests += 1
+    /// The mini player is on screen; it keeps this up to date itself.
+    var isMiniPlayerOpen = false
+
+    /// Open the current track's album in the main window.
+    func showCurrentAlbum() {
+        guard let id = player.currentTrack?.albumId else { return }
+        Task { if let album = await library.album(id: id) { navigator.openAlbum(album) } }
     }
 
-    /// Controls → Shuffle Library and the Songs header: play a big random
-    /// sample of the whole library. Subsonic has no all-songs endpoint, so
-    /// 500 random songs (~a full day of music) stands in — the server already
-    /// randomizes, so the batch plays as returned.
-    func shuffleLibrary() {
+    /// True while a mix is being assembled: the fetches take a moment.
+    private(set) var isPreparingMix = false
+
+    /// Fetch tracks and play them. One at a time, so an impatient second click
+    /// can't stack another mix on the first; an empty mix changes nothing.
+    /// `inOrder` switches shuffle off, for mixes whose order is the point.
+    private func playMix(inOrder: Bool = true, _ fetch: @escaping () async -> [Song],
+                         from start: @escaping ([Song]) -> Int = { _ in 0 }) {
         guard !isPreparingMix else { return }
         isPreparingMix = true
         Task {
             defer { isPreparingMix = false }
-            let batch = await library.randomBatch()
-            guard !batch.isEmpty else { return }
-            player.play(tracks: batch)
+            let tracks = await fetch()
+            guard !tracks.isEmpty else { return }
+            if inOrder { player.shuffle = false }
+            player.play(tracks: tracks, startAt: start(tracks))
         }
     }
 
-    /// True while a radio mix or album shuffle is being assembled (the
-    /// fetches take a beat — similar songs, then per-album tracks). Entry
-    /// points disable on it, and the methods below bail re-entrantly, so an
-    /// impatient second click can't stack a second station on the first.
-    private(set) var isPreparingMix = false
+    /// Controls → Shuffle Library: a big random sample of the whole library.
+    func shuffleLibrary() {
+        playMix(inOrder: false) { await self.library.randomBatch() }
+    }
 
     /// Start Radio from a song: the seed plays first, followed by the
     /// server's similar-songs mix (sonicSimilarity-backed on newer
     /// Navidrome). Falls back to the artist's mix when the song itself has
-    /// no similarity data. Shuffle is switched off — a station's order is
-    /// the point, and shuffling would bury the seed.
+    /// no similarity data.
     func startRadio(from song: Song) {
-        guard !isPreparingMix else { return }
-        isPreparingMix = true
-        Task {
-            defer { isPreparingMix = false }
-            var mix = await library.similarSongs(id: song.id)
+        playMix {
+            var mix = await self.library.similarSongs(id: song.id)
             if mix.isEmpty, let artistId = song.artistId {
-                mix = await library.similarSongs(id: artistId)
+                mix = await self.library.similarSongs(id: artistId)
             }
             if mix.isEmpty, let artistId = song.artistId {
-                mix = await artistShuffle(artistId: artistId)
+                mix = await self.artistShuffle(artistId: artistId)
             }
-            mix.removeAll { $0.id == song.id }
-            player.shuffle = false
-            player.play(tracks: [song] + mix)
+            return [song] + mix.filter { $0.id != song.id }
         }
     }
 
@@ -82,43 +86,88 @@ final class AppModel {
     /// tracks — so the button always plays something, even on servers
     /// without a metadata agent (e.g. the demo server).
     func startRadio(from artist: Artist) {
-        guard !isPreparingMix else { return }
-        isPreparingMix = true
-        Task {
-            defer { isPreparingMix = false }
-            var mix = await library.similarSongs(id: artist.id)
-            if mix.isEmpty { mix = await library.topSongs(artist: artist.name) }
-            if mix.isEmpty { mix = await artistShuffle(artistId: artist.id) }
-            guard !mix.isEmpty else { return }
-            player.shuffle = false
-            player.play(tracks: mix)
+        playMix {
+            var mix = await self.library.similarSongs(id: artist.id)
+            if mix.isEmpty { mix = await self.library.topSongs(artist: artist.name) }
+            if mix.isEmpty { mix = await self.artistShuffle(artistId: artist.id) }
+            return mix
         }
     }
 
-    /// Last-resort radio source: the artist's own tracks, shuffled (capped
-    /// at 10 albums to bound the fetch fan-out).
+    /// The artist's own tracks, shuffled (capped at 10 albums to bound the
+    /// number of requests).
     private func artistShuffle(artistId: String) async -> [Song] {
-        let albums = await library.albums(forArtist: artistId).shuffled().prefix(10)
-        var tracks: [Song] = []
-        for album in albums { tracks += await library.songs(forAlbum: album.id) }
-        return tracks.shuffled()
+        let albums = ((try? await library.albums(forArtist: artistId)) ?? []).shuffled().prefix(10)
+        return await library.songs(forAlbums: Array(albums)).shuffled()
+    }
+
+    /// Albums to play at once, to bound the number of requests.
+    private static let albumLimit = 30
+
+    /// Play albums front to back, or all their songs mixed.
+    func play(albums: [Album], shuffled: Bool = false) {
+        let some = Array((shuffled ? albums.shuffled() : albums).prefix(Self.albumLimit))
+        playMix {
+            let tracks = await self.library.songs(forAlbums: some)
+            return shuffled ? tracks.shuffled() : tracks
+        }
     }
 
     /// Controls → Shuffle Albums and the Albums-grid shuffle: whole albums
     /// back-to-back in random order (the gapless-friendly shuffle), honoring
-    /// the grid's genre/decade filter. Shuffle mode is switched off so the
-    /// albums play through intact.
+    /// the grid's genre/decade filter.
     func shuffleAlbums() {
-        guard !isPreparingMix else { return }
-        isPreparingMix = true
-        Task {
-            defer { isPreparingMix = false }
-            let albums = await library.randomAlbums()
-            var tracks: [Song] = []
-            for album in albums { tracks += await library.songs(forAlbum: album.id) }
-            guard !tracks.isEmpty else { return }
-            player.shuffle = false
-            player.play(tracks: tracks)
+        playMix { await self.library.songs(forAlbums: await self.library.randomAlbums()) }
+    }
+
+    /// Do what was asked of an item in quick search. False if that item can't.
+    func perform(_ action: QuickSearch.Action, on item: QuickSearch.Item) -> Bool {
+        if case let .command(command) = item {
+            guard action == .play else { return false }
+            command.run(in: self)
+            return true
+        }
+        switch action {
+        case .open: open(item)
+        case .play:
+            playMix { [self] in await songs(of: item) } from: { list in
+                guard case let .song(song) = item else { return 0 }
+                return list.firstIndex { $0.id == song.id } ?? 0
+            }
+        case .playNext, .enqueue:
+            Task {
+                let songs = if case let .song(song) = item { [song] } else { await songs(of: item) }
+                if action == .playNext { player.playNext(songs) } else { player.enqueue(songs) }
+            }
+        }
+        return true
+    }
+
+    private func open(_ item: QuickSearch.Item) {
+        switch item {
+        case let .album(album): navigator.openAlbum(album)
+        case let .artist(artist): navigator.openArtist(artist)
+        case let .playlist(playlist): navigator.open(.playlist(id: playlist.id))
+        case let .song(song):
+            guard let id = song.albumId else { return }
+            Task { if let album = await library.album(id: id) { navigator.openAlbum(album) } }
+        case .command: break
+        }
+    }
+
+    /// A song brings its album along, to play on.
+    private func songs(of item: QuickSearch.Item) async -> [Song] {
+        switch item {
+        case let .album(album): return await library.songs(forAlbum: album.id)
+        case let .artist(artist):
+            let albums = (try? await library.albums(forArtist: artist.id)) ?? []
+            return await library.songs(forAlbums: Array(albums.prefix(Self.albumLimit)))
+        case let .playlist(playlist): return (try? await library.playlist(id: playlist.id))?.entry ?? []
+        case let .song(song):
+            guard let id = song.albumId else { return [song] }
+            let album = await library.songs(forAlbum: id)
+            return album.contains { $0.id == song.id } ? album : [song]
+        case .command: return []
         }
     }
 
@@ -155,9 +204,10 @@ final class AppModel {
         if credentials is KeychainCredentialStore { URLCache.removeLegacyStore() }
 
         // Another server or account: nothing loaded or queued exists there.
-        connection.onAccountChange = { [library, player] in
+        connection.onAccountChange = { [library, player, navigator] in
             player.clearAll()
             library.reset()
+            navigator.reset()
         }
 
         // Give the shared artwork cache access to the authenticated client, and

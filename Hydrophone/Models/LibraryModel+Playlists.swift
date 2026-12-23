@@ -18,8 +18,8 @@ extension LibraryModel {
         }
     }
 
-    func playlist(id: String) async -> Playlist? {
-        try? await client.object(.playlist(id: id), as: Playlist.self)
+    func playlist(id: String) async throws(SubsonicError) -> Playlist {
+        try await client.object(.playlist(id: id), as: Playlist.self)
     }
 
     // MARK: - Playlist editing

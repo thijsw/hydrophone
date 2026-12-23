@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A thin invisible grab strip along the Now Playing panel's leading edge:
+/// A thin invisible grab strip along the queue panel's leading edge:
 /// drag to resize the panel, with the standard left-right resize cursor on
 /// hover. Replaces the drag-to-resize that was lost when the panel moved off
 /// `.inspector` — this lives entirely inside the detail column,

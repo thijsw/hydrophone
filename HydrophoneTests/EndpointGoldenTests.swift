@@ -35,12 +35,6 @@ struct EndpointGoldenTests {
         #expect(Endpoint.randomSongs(size: 500).queryItems == [q("size", "500")])
     }
 
-    @Test func songsByGenre() {
-        #expect(Endpoint.songsByGenre("Rock", count: 200, offset: 400).queryItems == [
-            q("genre", "Rock"), q("count", "200"), q("offset", "400")
-        ])
-    }
-
     @Test func idLookups() {
         #expect(Endpoint.artist(id: "ar-1").queryItems == [q("id", "ar-1")])
         #expect(Endpoint.album(id: "al-1").queryItems == [q("id", "al-1")])
@@ -116,13 +110,13 @@ struct EndpointGoldenTests {
         ])
     }
 
-    @Test func favoriteAllKinds() {
-        #expect(Endpoint.favorite(id: "s1", starred: true).method == "star")
-        #expect(Endpoint.favorite(id: "s1", starred: true).queryItems == [q("id", "s1")])
-        #expect(Endpoint.favorite(id: "al-1", kind: .album, starred: true).queryItems == [q("albumId", "al-1")])
-        #expect(Endpoint.favorite(id: "ar-1", kind: .artist, starred: true).queryItems == [q("artistId", "ar-1")])
-        #expect(Endpoint.favorite(id: "s1", starred: false).method == "unstar")
-        #expect(Endpoint.favorite(id: "al-1", kind: .album, starred: false).queryItems == [q("albumId", "al-1")])
-        #expect(Endpoint.favorite(id: "ar-1", kind: .artist, starred: false).queryItems == [q("artistId", "ar-1")])
+    @Test func starAllKinds() {
+        #expect(Endpoint.star(id: "s1", starred: true).method == "star")
+        #expect(Endpoint.star(id: "s1", starred: true).queryItems == [q("id", "s1")])
+        #expect(Endpoint.star(id: "al-1", kind: .album, starred: true).queryItems == [q("albumId", "al-1")])
+        #expect(Endpoint.star(id: "ar-1", kind: .artist, starred: true).queryItems == [q("artistId", "ar-1")])
+        #expect(Endpoint.star(id: "s1", starred: false).method == "unstar")
+        #expect(Endpoint.star(id: "al-1", kind: .album, starred: false).queryItems == [q("albumId", "al-1")])
+        #expect(Endpoint.star(id: "ar-1", kind: .artist, starred: false).queryItems == [q("artistId", "ar-1")])
     }
 }

@@ -5,7 +5,6 @@ import SwiftUI
 struct AlbumsView: View {
     @Environment(AppModel.self) private var app
     @Environment(LibraryModel.self) private var library
-    @Environment(Navigator.self) private var navigator
 
     /// Tracks the top-visible album id (see `Binding.scrollMemory`); cleared
     /// on filter/sort changes (a new ordering starts at the top). A saved id
@@ -21,47 +20,41 @@ struct AlbumsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Sort lives in the view's own header now that the window toolbar is
-            // replaced by the custom now-playing bar.
-            HStack {
-                Spacer()
-                Button { app.shuffleAlbums() } label: {
-                    Label("Shuffle", systemImage: "shuffle")
-                }
-                .buttonStyle(.borderless)
-                .fixedSize()
-                .disabled(app.isPreparingMix)
-                .help("Play random albums in full (uses the active filter)")
+            HStack(spacing: 8) {
                 filterMenu
                 sortMenu
                     // Genre/year are list *types* server-side, so an active
                     // filter owns the ordering.
                     .disabled(library.albumFilter != .none)
+                Spacer()
+                Button("Shuffle") { app.shuffleAlbums() }
+                    .disabled(app.isPreparingMix)
+                    .help("Play random albums in full (uses the active filter)")
             }
+            .buttonStyle(PillButtonStyle())
             .padding(.horizontal, 20)
-            .padding(.vertical, 8)
+            .frame(height: 48)
 
             ScrollView {
-                AlignedAdaptiveGrid(tileMinimum: 160, spacing: 20) {
+                AlignedAdaptiveGrid(tileMinimum: 160, spacing: 20) { _ in
                     ForEach(library.albums) { album in
-                        Button { navigator.openAlbum(album) } label: {
-                            AlbumGridCell(coverArt: album.coverArt,
-                                          cacheKey: album.artworkKey,
-                                          title: album.name,
-                                          subtitle: album.artist ?? "—")
-                        }
-                        .buttonStyle(.plain)
-                        .task {
-                            if album.id == library.albums.last?.id {
-                                await library.loadMoreAlbums()
+                        AlbumTile(album: album, subtitle: album.artist ?? "—")
+                            .task {
+                                if album.id == library.albums.last?.id {
+                                    await library.loadMoreAlbums()
+                                }
                             }
-                        }
                     }
                 }
-                .padding(20)
+                .padding(.horizontal, 24).padding(.top, 8).padding(.bottom, 24)
 
-                if case .loading = library.albumsState {
-                    ProgressView().padding()
+                switch library.albumsState {
+                case .idle, .loaded: EmptyView()
+                case .loading: ProgressView().padding()
+                case let .failed(message):
+                    LoadFailedView(title: "Can’t Load Albums", message: message) {
+                        Task { await library.loadMoreAlbums() }
+                    }
                 }
             }
             .scrollPosition(id: scrollBinding, anchor: .top)
@@ -92,9 +85,11 @@ struct AlbumsView: View {
             }
             .pickerStyle(.menu)
         } label: {
-            Label(filterLabel, systemImage: "line.3.horizontal.decrease.circle")
+            PillMenuLabel(filterLabel)
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(PillButtonStyle(kind: library.albumFilter == .none ? .outlined : .filled))
         .fixedSize()
         .help("Filter Albums")
     }
@@ -135,9 +130,10 @@ struct AlbumsView: View {
             .pickerStyle(.inline)
             .labelsHidden()
         } label: {
-            Label("Sort", systemImage: "arrow.up.arrow.down")
+            PillMenuLabel("Sort")
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
         .fixedSize()
         .help("Sort Albums")
     }

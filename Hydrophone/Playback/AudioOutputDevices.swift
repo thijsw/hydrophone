@@ -111,11 +111,13 @@ enum AudioOutputDevices {
     }
 
     private static func device(for id: AudioDeviceID) -> AudioDevice? {
-        guard let name = string(id, kAudioObjectPropertyName),
+        guard let name = name(of: id),
               let uid = string(id, kAudioDevicePropertyDeviceUID) else { return nil }
         return AudioDevice(id: id, uid: uid, name: name,
                            isAirPlay: transportType(id) == kAudioDeviceTransportTypeAirPlay)
     }
+
+    static func name(of id: AudioDeviceID) -> String? { string(id, kAudioObjectPropertyName) }
 
     /// The device's transport (built-in / USB / AirPlay / …).
     static func transportType(_ id: AudioDeviceID) -> UInt32 {
