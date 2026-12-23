@@ -47,3 +47,22 @@ extension AlbumShelf where Accessory == EmptyView {
         self.init(title: title, albums: albums) { EmptyView() }
     }
 }
+
+/// Songs among other things on a scrolling page.
+struct SongsSection: View {
+    var title = "Songs"
+    let tracks: [Song]
+    let columns: [TrackColumn]
+    /// Name to remember the sort order under.
+    var autosaveKey: String?
+    /// Remember how far the page was scrolled, too.
+    var remembersScroll = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionTitle(title).padding(.horizontal, 24)
+            TrackTableView(tracks: tracks, columns: columns, sortAutosaveKey: autosaveKey,
+                           scrollAutosaveKey: remembersScroll ? autosaveKey : nil, fitsContent: true)
+        }
+    }
+}

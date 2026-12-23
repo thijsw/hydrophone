@@ -72,6 +72,13 @@ final class TrackHeaderView: NSTableHeaderView {
 final class TrackScrollView: NSScrollView {
     /// Leave scrolling to the page around the table.
     var passesScrolling = false
+    /// Only now is there a page around the table.
+    var onMoveToWindow: (() -> Void)?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil { onMoveToWindow?() }
+    }
 
     override func scrollWheel(with event: NSEvent) {
         if passesScrolling { nextResponder?.scrollWheel(with: event) } else { super.scrollWheel(with: event) }

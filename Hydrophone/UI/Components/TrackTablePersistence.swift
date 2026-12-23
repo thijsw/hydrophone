@@ -35,20 +35,9 @@ extension MusicTrackTable.Coordinator {
         parent.scrollAutosaveKey.map { "trackScroll.\($0)" }
     }
 
-    /// Watch the clip view. Selector-based so no Sendable closure is needed
-    /// (bounds notifications post on the main thread here) and the observer
-    /// unregisters automatically when the coordinator deallocates.
-    func observeScroll(of scroll: NSScrollView) {
-        scroll.contentView.postsBoundsChangedNotifications = true
-        NotificationCenter.default.addObserver(self, selector: #selector(scrollBoundsChanged(_:)),
-                                               name: NSView.boundsDidChangeNotification,
-                                               object: scroll.contentView)
-    }
-
-    /// Debounced save of the scroll offset. Saving only starts after the
-    /// restore has run, so reload/restore churn can't clobber the stored value.
+    /// Debounced save of the scroll offset.
     @objc private func scrollBoundsChanged(_ note: Notification) {
-        guard scrollRestored, let key = scrollDefaultsKey,
+        guard let key = scrollDefaultsKey,
               let clipView = note.object as? NSClipView else { return }
         let offset = clipView.bounds.origin.y
         pendingScrollSave?.cancel()
@@ -58,17 +47,29 @@ extension MusicTrackTable.Coordinator {
     }
 
     /// Restore the persisted offset once, as soon as the first rows arrive
-    /// (content loads async, so creation time is too early). Clamped to the
-    /// current content height — a deeper offset than the loaded pages allow
-    /// degrades to the last valid position rather than jumping later.
-    func restoreScrollIfReady(_ scroll: NSScrollView) {
+    /// (content loads async, so creation time is too early), and only then
+    /// start saving, so the stored value isn't lost to loading. A table that
+    /// fits its content is scrolled by the page around it.
+    func restoreScrollIfReady(_ tableScroll: NSScrollView) {
         guard let key = scrollDefaultsKey, !scrollRestored, !displayed.isEmpty,
-              let doc = scroll.documentView else { return }
+              let scroll = parent.fitsContent ? tableScroll.enclosingScrollView : tableScroll else { return }
         scrollRestored = true
         let saved = UserDefaults.standard.double(forKey: key)
-        guard saved > 0 else { return }
-        let maxOffset = max(doc.bounds.height - scroll.contentView.bounds.height, 0)
-        scroll.contentView.scroll(to: NSPoint(x: 0, y: min(saved, maxOffset)))
-        scroll.reflectScrolledClipView(scroll.contentView)
+        // The page only gets its height once SwiftUI has laid out the rows.
+        DispatchQueue.main.async { [self] in
+            scroll.layoutSubtreeIfNeeded()
+            // A deeper offset than the content allows ends at the last rows.
+            let maxOffset = max((scroll.documentView?.bounds.height ?? 0) - scroll.contentView.bounds.height, 0)
+            if saved > 0 {
+                scroll.contentView.scroll(to: NSPoint(x: 0, y: min(saved, maxOffset)))
+                scroll.reflectScrolledClipView(scroll.contentView)
+            }
+            // Selector-based so no Sendable closure is needed (these post on
+            // the main thread); it unregisters itself on deallocation.
+            scroll.contentView.postsBoundsChangedNotifications = true
+            NotificationCenter.default.addObserver(self, selector: #selector(scrollBoundsChanged(_:)),
+                                                   name: NSView.boundsDidChangeNotification,
+                                                   object: scroll.contentView)
+        }
     }
 }

@@ -2,9 +2,9 @@ import SwiftUI
 import AppKit
 
 /// The app's single track list, used everywhere (Songs, album/genre/playlist
-/// detail, favorites, search). A thin SwiftUI wrapper over the AppKit-backed
+/// detail, Starred, search). A thin SwiftUI wrapper over the AppKit-backed
 /// `MusicTrackTable`: double-click-to-play, Return-to-play, a now-playing
-/// indicator, click-to-sort headers, drag-to-playlist, and a favorite column. Supplying
+/// indicator, click-to-sort headers, drag-to-playlist, and a star column. Supplying
 /// `onMovePlaylist`/`onRemoveFromPlaylist` switches it to playlist mode (no
 /// sorting; the context menu offers reorder + remove).
 struct TrackTableView: View {
@@ -12,7 +12,7 @@ struct TrackTableView: View {
     /// Content columns to show, in order — specified explicitly per call site.
     let columns: [TrackColumn]
     /// When set, the table's sort key/direction persist across launches under
-    /// this name (one slot per view kind, e.g. "songs", "favorites").
+    /// this name (one slot per view kind, e.g. "songs", "starred").
     var sortAutosaveKey: String?
     /// Sort to start with while none is persisted.
     var initialSort: TrackColumn?
@@ -58,10 +58,10 @@ struct TrackTableView: View {
             starSignature: library.starSignature,
             selection: $selection,
             onSelectionChange: onSelectionChange,
-            isFavorite: { library.isStarred($0) },
+            isStarred: { library.isStarred($0) },
             onPlay: { displayed, index in player.play(tracks: displayed, startAt: index) },
             onPlayNext: { song in player.playNext([song]) },
-            onToggleFavorite: { song in toggleStar([song.id], star: !library.isStarred(song)) },
+            onToggleStar: { song in toggleStar([song.id], star: !library.isStarred(song)) },
             makeMenu: { displayed, indices in buildMenu(displayed, indices) }
         )
         .padding(.horizontal, 12)
@@ -99,7 +99,7 @@ struct TrackTableView: View {
         menu.addItem(addToPlaylistItem(chosen))
 
         let allStarred = chosen.allSatisfy { library.isStarred($0) }
-        menu.addItem(ClosureMenuItem(title: allStarred ? "Remove from Favorites" : "Add to Favorites") {
+        menu.addItem(ClosureMenuItem(title: allStarred ? "Unstar" : "Star") {
             toggleStar(chosen.map(\.id), star: !allStarred)
         })
 

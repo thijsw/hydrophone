@@ -15,9 +15,7 @@ struct SidebarView: View {
 
     @State private var showNewPlaylist = false
     @State private var newName = ""
-    @State private var renaming: Playlist?
-    @State private var renameText = ""
-    @State private var deleting: Playlist?
+    @State private var request: PlaylistRequest?
     @State private var dropTargetID: String?
 
     /// Icons carry the accent; the selection stays neutral (`rowBackground`).
@@ -31,7 +29,7 @@ struct SidebarView: View {
                 libraryItem("Albums", "square.stack", .albums)
                 libraryItem("Artists", "music.mic", .artists)
                 libraryItem("Songs", "music.note.list", .songs)
-                libraryItem("Favorites", "star", .favorites)
+                libraryItem("Starred", "star", .starred)
             }
 
             Section {
@@ -92,26 +90,7 @@ struct SidebarView: View {
             }
             Button("Cancel", role: .cancel) {}
         }
-        .alert("Rename Playlist", isPresented: renamingBinding, presenting: renaming) { playlist in
-            TextField("Name", text: $renameText)
-            Button("Save") {
-                let name = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !name.isEmpty else { return }
-                let id = playlist.id
-                Task { await library.renamePlaylist(id: id, to: name) }
-            }
-            Button("Cancel", role: .cancel) {}
-        }
-        .alert("Delete Playlist", isPresented: deletingBinding, presenting: deleting) { playlist in
-            Button("Delete", role: .destructive) {
-                let id = playlist.id
-                Task { await library.deletePlaylist(id: id) }
-                app.navigator.forget(.playlist(id: id))
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { playlist in
-            Text("Delete “\(playlist.name)”? This cannot be undone.")
-        }
+        .playlistDialogs($request)
     }
 
     @ViewBuilder
@@ -120,10 +99,9 @@ struct SidebarView: View {
             .fontWeight(selection == .playlist(id: playlist.id) ? .medium : .regular)
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
+            // Room for the drop: the full row, not just the height of the text.
+            .padding(.vertical, 6)
             .contentShape(Rectangle())
-            .tag(SidebarSelection.playlist(id: playlist.id))
-            .listRowBackground(rowBackground(selected: selection == .playlist(id: playlist.id),
-                                             dropTarget: dropTargetID == playlist.id))
             .dropDestination(for: DraggedTrack.self) { items, _ in
                 // Multi-item drops arrive in no guaranteed order — the
                 // source row index restores the on-screen order.
@@ -139,12 +117,12 @@ struct SidebarView: View {
                     dropTargetID = nil
                 }
             }
+            .padding(.vertical, -6)
+            .tag(SidebarSelection.playlist(id: playlist.id))
+            .listRowBackground(rowBackground(selected: selection == .playlist(id: playlist.id),
+                                             dropTarget: dropTargetID == playlist.id))
             .contextMenu {
-                Button("Rename…") {
-                    renameText = playlist.name
-                    renaming = playlist
-                }
-                Button("Delete", role: .destructive) { deleting = playlist }
+                PlaylistMenuItems(playlist: playlist, request: $request)
             }
     }
 
@@ -196,13 +174,5 @@ struct SidebarView: View {
         .padding(.horizontal, 18)
         .frame(height: 40)
         .help("Server Settings")
-    }
-
-    private var renamingBinding: Binding<Bool> {
-        Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })
-    }
-
-    private var deletingBinding: Binding<Bool> {
-        Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })
     }
 }

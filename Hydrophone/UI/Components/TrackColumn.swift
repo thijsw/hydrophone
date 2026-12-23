@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A selectable data column in the track list. The now-playing indicator and
-/// favorite-star columns are always present (fixed-width affordances); these are
+/// star columns are always present (fixed-width affordances); these are
 /// the content columns each call site opts into explicitly.
 enum TrackColumn: String {
     case number, title, artist, album, year, genre, quality, plays, time

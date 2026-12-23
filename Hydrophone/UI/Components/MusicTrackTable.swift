@@ -75,7 +75,7 @@ private struct TrackTableMarks: Equatable {
 /// AppKit `NSTableView`-backed track list — the single track view used across the
 /// app — giving the behaviors SwiftUI can't combine: **double-click-to-play**,
 /// reliable multi-selection, click-to-sort headers, drag-to-playlist, a
-/// now-playing indicator and a favorite column.
+/// now-playing indicator and a star column.
 struct MusicTrackTable: NSViewRepresentable {
     var tracks: [Song]
     var sortable: Bool = true
@@ -86,7 +86,7 @@ struct MusicTrackTable: NSViewRepresentable {
     var initialSort: TrackColumn?
     /// When set, the scroll offset persists under this name and is restored
     /// once the first rows arrive. Only for views whose content is stable
-    /// across launches (Songs/Favorites/browser) — content-specific views
+    /// across launches (Songs, Starred) — content-specific views
     /// (album detail, search) would restore a stranger's offset.
     var scrollAutosaveKey: String?
     /// Content columns to show, in order. Caller decides explicitly.
@@ -99,16 +99,16 @@ struct MusicTrackTable: NSViewRepresentable {
     var isPlaying = false
     /// Show every row at once and leave scrolling to the page around the table.
     var fitsContent = false
-    /// Star state as data (`LibraryModel.starSignature`): `isFavorite` runs
+    /// Star state as data (`LibraryModel.starSignature`): `isStarred` runs
     /// after body evaluation, invisible to @Observable — this re-renders.
     var starSignature: Int = 0
     @Binding var selection: Set<Int>          // indices into the *displayed* order
     /// The selected songs, whenever they change.
     var onSelectionChange: ([Song]) -> Void = { _ in }
-    var isFavorite: (Song) -> Bool
+    var isStarred: (Song) -> Bool
     var onPlay: ([Song], Int) -> Void          // displayed order + start index
     var onPlayNext: (Song) -> Void             // ⌥-double-click: queue as next
-    var onToggleFavorite: (Song) -> Void
+    var onToggleStar: (Song) -> Void
     var makeMenu: ([Song], IndexSet) -> NSMenu?  // displayed order + selected indices
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -242,8 +242,8 @@ struct MusicTrackTable: NSViewRepresentable {
             case "quality":
                 guard let label = song.formatLabel else { return NSTableCellView() }
                 return QualityBadgeCell(text: label, isHiRes: song.isHiRes)
-            case "fav":
-                return favoriteCell(for: song, trackIndex: index)
+            case "star":
+                return starCell(for: song, trackIndex: index)
             default:
                 return textCell(id: id, song: song)
             }
@@ -270,18 +270,18 @@ struct MusicTrackTable: NSViewRepresentable {
             song.id == parent.nowPlayingID ? NowPlayingIndicatorCell(isPlaying: parent.isPlaying) : NSTableCellView()
         }
 
-        @MainActor private func favoriteCell(for song: Song, trackIndex: Int) -> NSTableCellView {
+        @MainActor private func starCell(for song: Song, trackIndex: Int) -> NSTableCellView {
             let cell = NSTableCellView()
             let btn = NSButton()
             btn.isBordered = false
             btn.imagePosition = .imageOnly
-            btn.image = NSImage(systemSymbolName: parent.isFavorite(song) ? "star.fill" : "star",
-                                accessibilityDescription: "Favorite")
-            btn.setAccessibilityLabel(parent.isFavorite(song) ? "Remove from Favorites" : "Add to Favorites")
-            btn.contentTintColor = parent.isFavorite(song) ? Palette.ink : Palette.outline.withAlphaComponent(0.6)
+            btn.image = NSImage(systemSymbolName: parent.isStarred(song) ? "star.fill" : "star",
+                                accessibilityDescription: "Star")
+            btn.setAccessibilityLabel(parent.isStarred(song) ? "Unstar" : "Star")
+            btn.contentTintColor = parent.isStarred(song) ? Palette.ink : Palette.outline.withAlphaComponent(0.6)
             btn.tag = trackIndex
             btn.target = self
-            btn.action = #selector(favoriteClicked(_:))
+            btn.action = #selector(starClicked(_:))
             btn.translatesAutoresizingMaskIntoConstraints = false
             cell.addSubview(btn)
             NSLayoutConstraint.activate([
@@ -335,9 +335,9 @@ struct MusicTrackTable: NSViewRepresentable {
             }
         }
 
-        @objc func favoriteClicked(_ sender: NSButton) {
+        @objc func starClicked(_ sender: NSButton) {
             guard displayed.indices.contains(sender.tag) else { return }
-            parent.onToggleFavorite(displayed[sender.tag])
+            parent.onToggleStar(displayed[sender.tag])
         }
 
         func playSelected() {
@@ -391,7 +391,9 @@ extension MusicTrackTable {
         scroll.drawsBackground = false
         scroll.borderType = .noBorder
         context.coordinator.reloadIfNeeded()
-        context.coordinator.observeScroll(of: scroll)
+        scroll.onMoveToWindow = { [weak scroll, weak coordinator = context.coordinator] in
+            if let scroll { coordinator?.restoreScrollIfReady(scroll) }
+        }
         return scroll
     }
 
@@ -423,14 +425,16 @@ extension MusicTrackTable {
             addColumn(column.id, column.header, width: widths.initial, min: widths.min, max: widths.max,
                       sortKey: column.id, alignment: column.alignment)
         }
-        addColumn("fav", "", width: 32, min: 32, max: 32)
+        addColumn("star", "", width: 32, min: 32, max: 32)
         // Flexible columns absorb extra width so rows fill edge-to-edge.
         table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
         guard fitsContent else { return nil }
-        let rows = TrackTableRow.build(tracks: tracks, headers: discHeaders).count
+        // Asked for on every layout: only count what disc headers can add to.
+        let rows = discHeaders == nil ? tracks.count
+            : TrackTableRow.build(tracks: tracks, headers: discHeaders).count
         return CGSize(width: proposal.replacingUnspecifiedDimensions().width,
                       height: TrackTableMetrics.headerHeight + CGFloat(rows) * TrackTableMetrics.rowHeight)
     }

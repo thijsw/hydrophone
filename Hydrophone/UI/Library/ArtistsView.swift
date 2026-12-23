@@ -134,10 +134,7 @@ struct ArtistDetailView: View {
             VStack(alignment: .leading, spacing: 32) {
                 header.padding(.horizontal, 24)
                 if !topSongs.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        SectionTitle("Top Songs").padding(.horizontal, 24)
-                        TrackTableView(tracks: topSongs, columns: [.title, .album, .plays, .time], fitsContent: true)
-                    }
+                    SongsSection(title: "Top Songs", tracks: topSongs, columns: [.title, .album, .plays, .time])
                 }
                 albumsSection
                 if let similar = info?.similarArtist, !similar.isEmpty {

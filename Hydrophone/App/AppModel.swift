@@ -11,7 +11,7 @@ final class AppModel {
     /// Now-playing source of truth (track, queue, position, transport state).
     let player: PlayerModel
 
-    /// Library browsing state (albums/artists/songs/genres/favorites).
+    /// Library browsing state (albums/artists/songs/genres/stars).
     let library: LibraryModel
 
     /// Server connection + authentication state.

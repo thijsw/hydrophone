@@ -100,7 +100,7 @@ struct StarButton: View {
     let isStarred: Bool
     let action: () -> Void
 
-    private var label: String { isStarred ? "Remove from Favorites" : "Add to Favorites" }
+    private var label: String { isStarred ? "Unstar" : "Star" }
 
     var body: some View {
         Button(action: action) { Label(label, systemImage: isStarred ? "star.fill" : "star") }

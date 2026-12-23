@@ -123,7 +123,7 @@ struct RootView: View {
         case .albums: await library.loadAlbumsIfNeeded()
         case .artists: await library.loadArtistsIfNeeded()
         case .songs: library.loadSongsIfNeeded()
-        case .favorites: await library.loadStarredIfNeeded()
+        case .starred: await library.loadStarredIfNeeded()
         case .playlist: break
         }
     }
@@ -175,8 +175,8 @@ struct RootView: View {
             case .albums: AlbumsView()
             case .artists: ArtistsView()
             case .songs: SongsView()
-            case .favorites: FavoritesView()
-            case let .playlist(id): PlaylistDetailView(playlistID: id)
+            case .starred: StarredView()
+            case let .playlist(id): PlaylistDetailView(playlistID: id).id(id)
             }
         }
     }

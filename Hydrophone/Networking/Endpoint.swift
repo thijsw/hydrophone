@@ -155,17 +155,17 @@ struct Endpoint: Sendable {
         }
     }
 
-    // MARK: Favorites
+    // MARK: Stars
     static let starred2 = Endpoint("getStarred2")
 
     /// What a star applies to; the raw value is the API's parameter key.
-    enum FavoriteKind: String, Sendable {
+    enum StarKind: String, Sendable {
         case song = "id"
         case album = "albumId"
         case artist = "artistId"
     }
 
-    static func favorite(id: String, kind: FavoriteKind = .song, starred: Bool) -> Endpoint {
+    static func star(id: String, kind: StarKind = .song, starred: Bool) -> Endpoint {
         Endpoint(starred ? "star" : "unstar") { query(kind.rawValue, id) }
     }
 

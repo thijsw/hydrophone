@@ -110,13 +110,13 @@ struct EndpointGoldenTests {
         ])
     }
 
-    @Test func favoriteAllKinds() {
-        #expect(Endpoint.favorite(id: "s1", starred: true).method == "star")
-        #expect(Endpoint.favorite(id: "s1", starred: true).queryItems == [q("id", "s1")])
-        #expect(Endpoint.favorite(id: "al-1", kind: .album, starred: true).queryItems == [q("albumId", "al-1")])
-        #expect(Endpoint.favorite(id: "ar-1", kind: .artist, starred: true).queryItems == [q("artistId", "ar-1")])
-        #expect(Endpoint.favorite(id: "s1", starred: false).method == "unstar")
-        #expect(Endpoint.favorite(id: "al-1", kind: .album, starred: false).queryItems == [q("albumId", "al-1")])
-        #expect(Endpoint.favorite(id: "ar-1", kind: .artist, starred: false).queryItems == [q("artistId", "ar-1")])
+    @Test func starAllKinds() {
+        #expect(Endpoint.star(id: "s1", starred: true).method == "star")
+        #expect(Endpoint.star(id: "s1", starred: true).queryItems == [q("id", "s1")])
+        #expect(Endpoint.star(id: "al-1", kind: .album, starred: true).queryItems == [q("albumId", "al-1")])
+        #expect(Endpoint.star(id: "ar-1", kind: .artist, starred: true).queryItems == [q("artistId", "ar-1")])
+        #expect(Endpoint.star(id: "s1", starred: false).method == "unstar")
+        #expect(Endpoint.star(id: "al-1", kind: .album, starred: false).queryItems == [q("albumId", "al-1")])
+        #expect(Endpoint.star(id: "ar-1", kind: .artist, starred: false).queryItems == [q("artistId", "ar-1")])
     }
 }

@@ -104,7 +104,7 @@ final class LibraryModel {
         starredSongIDs = []
         starOverrides = [:]
         albumStarOverrides = [:]
-        starredLoaded = false
+        starredState = .idle
         homeNewest = []
         homeRecent = []
         homeFrequent = []
@@ -236,32 +236,39 @@ final class LibraryModel {
         }
     }
 
-    // MARK: - Favorites
+    // MARK: - Starred
 
-    private var starredLoaded = false
-    private var starredLoading = false
+    /// Loaded once: someone without stars would otherwise refetch on every
+    /// appearance.
+    private(set) var starredState: Load<Void> = .idle
+    private var starredLoaded: Bool {
+        if case .loaded = starredState { return true }
+        return false
+    }
 
     func loadStarredIfNeeded() async {
-        // `starredLoaded` (not emptiness): a user with zero favorites would
-        // otherwise refetch on every appearance; the in-flight flag stops
-        // Favorites + an album detail from firing duplicate fetches.
-        guard !starredLoaded, !starredLoading else { return }
-        starredLoading = true
+        switch starredState {
+        case .loading, .loaded: return
+        case .idle, .failed: starredState = .loading
+        }
         await reloadStarred()
-        starredLoading = false
     }
 
     @discardableResult
     func reloadStarred() async -> Bool {
+        let request = epoch
         do {
             let starred = try await client.object(.starred2, as: StarredContent.self)
+            // Another server or account by now.
+            guard request == epoch else { return false }
             starredAlbums = starred.album ?? []
             starredSongs = starred.song ?? []
             starredSongIDs = Set(starredSongs.map(\.id))
-            starredLoaded = true
+            starredState = .loaded(())
             return true
         } catch {
-            // leave existing values; surfaced via UI empty state
+            // What was loaded before stays.
+            if request == epoch, !starredLoaded { starredState = .failed(error.userMessage) }
             return false
         }
     }
@@ -275,25 +282,17 @@ final class LibraryModel {
         var isEmpty: Bool { artists.isEmpty && albums.isEmpty && songs.isEmpty }
     }
 
-    func search(_ query: String) async -> SearchResults {
+    func search(_ query: String) async throws(SubsonicError) -> SearchResults {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return SearchResults() }
-        do {
-            let found = try await client.object(
-                .search3(query: trimmed, songCount: 50, songOffset: 0, albumCount: 20, artistCount: 20),
-                as: SearchContent.self
-            )
-            return SearchResults(
-                artists: found.artist ?? [],
-                albums: found.album ?? [],
-                songs: found.song ?? []
-            )
-        } catch {
-            return SearchResults()
-        }
+        let found = try await client.object(
+            .search3(query: trimmed, songCount: 50, songOffset: 0, albumCount: 20, artistCount: 20),
+            as: SearchContent.self
+        )
+        return SearchResults(artists: found.artist ?? [], albums: found.album ?? [], songs: found.song ?? [])
     }
 
-    // MARK: - Favorite toggling (optimistic)
+    // MARK: - Starring (optimistic)
 
     /// Star state for display: optimistic override > server truth once the
     /// starred list is loaded > the row's own (possibly stale) flag before it.
@@ -324,7 +323,7 @@ final class LibraryModel {
     func setStarred(_ starred: Bool, songIds: [String]) async {
         guard !songIds.isEmpty else { return }
         for id in songIds { starOverrides[id] = starred }
-        for id in songIds where (try? await client.sendStatus(.favorite(id: id, starred: starred))) == nil {
+        for id in songIds where (try? await client.sendStatus(.star(id: id, starred: starred))) == nil {
             starOverrides[id] = nil
         }
         if await reloadStarred() {
@@ -334,13 +333,13 @@ final class LibraryModel {
 
     func setAlbumStarred(_ starred: Bool, albumId: String) async {
         albumStarOverrides[albumId] = starred
-        if (try? await client.sendStatus(.favorite(id: albumId, kind: .album, starred: starred))) == nil {
+        if (try? await client.sendStatus(.star(id: albumId, kind: .album, starred: starred))) == nil {
             albumStarOverrides[albumId] = nil
         }
         if await reloadStarred() { albumStarOverrides[albumId] = nil }
     }
 
-    /// Toggle one song's star from anywhere (⌘L); loads favorites first so
+    /// Toggle one song's star from anywhere (⌘L); loads the stars first so
     /// the flip is truthful.
     func toggleStarred(_ song: Song) async {
         await loadStarredIfNeeded()

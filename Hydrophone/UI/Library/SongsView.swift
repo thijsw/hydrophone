@@ -198,7 +198,7 @@ private struct SongsStatusBar: View {
 
     var body: some View {
         HStack {
-            Text(selected.isEmpty ? summary(shown) : "\(summary(selected)) selected")
+            Text(selected.isEmpty ? trackSummary(shown) : "\(trackSummary(selected)) selected")
             Spacer()
             loading
         }
@@ -218,12 +218,5 @@ private struct SongsStatusBar: View {
         case .loaded where library.songsAreSample: Text("a random selection: this server can’t list every song")
         default: EmptyView()
         }
-    }
-
-    private func summary(_ songs: [Song]) -> String {
-        let seconds = songs.reduce(0) { $0 + ($1.duration ?? 0) }
-        let time = Duration.seconds(seconds)
-            .formatted(.units(allowed: [.days, .hours, .minutes], width: .abbreviated, maximumUnitCount: 2))
-        return "\(songs.count.formatted()) song\(songs.count == 1 ? "" : "s") · \(time)"
     }
 }

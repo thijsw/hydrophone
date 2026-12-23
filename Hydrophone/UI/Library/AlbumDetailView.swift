@@ -1,4 +1,3 @@
-import QuickLook
 import SwiftUI
 
 /// An album over its section (`Navigator`): a large header, every track, and
@@ -10,21 +9,17 @@ struct AlbumDetailView: View {
     @State private var tracks: [Song] = []
     @State private var discSubtitles: [Int: String] = [:]
     @State private var otherAlbums: [Album] = []
-    /// Full-resolution cover staged for Quick Look.
-    @State private var coverPreview: URL?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 header
-                    .padding(.horizontal, 24).padding(.top, 24).padding(.bottom, 20)
                 TrackTableView(tracks: tracks, columns: columns, sortAutosaveKey: "album",
                                discHeaders: discSubtitles, fitsContent: true)
                 if !otherAlbums.isEmpty { moreByArtist }
             }
         }
         .navigationTitle(album.name)
-        .quickLookPreview($coverPreview)
         .task(id: album.id) {
             (tracks, discSubtitles, otherAlbums) = ([], [:], [])
             async let others = moreAlbums()
@@ -51,50 +46,15 @@ struct AlbumDetailView: View {
     // MARK: - Header
 
     private var header: some View {
-        HStack(alignment: .bottom, spacing: 24) {
-            Button(action: previewCover) {
-                ArtworkView(coverArt: album.coverArt, cacheKey: album.artworkKey,
-                            size: 176, cornerRadius: 8, title: album.name)
-                    .shadow(color: .black.opacity(0.35), radius: 16, y: 8)
+        CollectionHeader(coverArt: album.coverArt, cacheKey: album.artworkKey, title: album.name, tracks: tracks) {
+            details
+        } actions: {
+            // The library owns star state, optimistic overrides included:
+            // every star reads the same `isStarred`.
+            let isStarred = library.isStarred(album: album)
+            StarButton(isStarred: isStarred) {
+                Task { await library.setAlbumStarred(!isStarred, albumId: album.id) }
             }
-            .buttonStyle(.plain)
-            .help("Show full-size artwork")
-            .accessibilityLabel("Show full-size artwork")
-
-            VStack(alignment: .leading, spacing: 10) {
-                PageTitle(album.name)
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 6) {
-                        details
-                        if !tracks.isEmpty { Text("·") }
-                        summary
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) { details }
-                        summary
-                    }
-                }
-                .font(.geist(14))
-                .foregroundStyle(.ink2)
-                .lineLimit(1)
-                HStack(spacing: 6) {
-                    if let format = shared(\.qualityLabel) { Badge(text: format) }
-                    if let resolution = shared(\.resolutionLabel) {
-                        Badge(text: resolution, isHiRes: tracks.contains(where: \.isHiRes))
-                    }
-                }
-                HStack(spacing: 8) {
-                    PlayShuffleButtons(tracks: tracks)
-                    // The library owns star state, optimistic overrides
-                    // included: every star reads the same `isStarred`.
-                    let isStarred = library.isStarred(album: album)
-                    StarButton(isStarred: isStarred) {
-                        Task { await library.setAlbumStarred(!isStarred, albumId: album.id) }
-                    }
-                }
-                .padding(.top, 4)
-            }
-            Spacer(minLength: 0)
         }
     }
 
@@ -111,23 +71,6 @@ struct AlbumDetailView: View {
         .font(.geist(14, .medium)).foregroundStyle(.ink)
         ForEach([album.year.map(String.init), album.displayGenre].compactMap(\.self), id: \.self) {
             Text("· \($0)")
-        }
-    }
-
-    @ViewBuilder private var summary: some View {
-        if !tracks.isEmpty { Text(trackSummary(tracks)).font(.geistMono(12)) }
-    }
-
-    /// A label all tracks have in common (nil for a mix).
-    private func shared(_ label: (Song) -> String?) -> String? {
-        let labels = Set(tracks.map(label))
-        return labels.count == 1 ? labels.first ?? nil : nil
-    }
-
-    private func previewCover() {
-        Task {
-            coverPreview = await ArtworkCache.shared.originalImageFileURL(
-                coverArt: album.coverArt, cacheKey: album.artworkKey, displayName: album.name)
         }
     }
 

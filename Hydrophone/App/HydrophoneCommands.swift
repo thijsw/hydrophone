@@ -61,7 +61,7 @@ struct HydrophoneCommands: Commands {
 
             Divider()
 
-            Button(currentTrackStarred ? "Remove from Favorites" : "Add to Favorites") {
+            Button(currentTrackStarred ? "Unstar" : "Star") {
                 guard let track = app.player.currentTrack else { return }
                 Task { await app.library.toggleStarred(track) }
             }

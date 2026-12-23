@@ -1,106 +1,122 @@
 import SwiftUI
 
-/// A server playlist's tracks, rendered with the shared `TrackTableView` (the
-/// AppKit-backed Music-style table) in playlist mode: double-click-to-play, a
-/// now-playing speaker indicator, reliable selection, and reorder/remove in the
-/// row context menu. Header has play/shuffle + rename.
+/// A playlist: a header like an album's, and its songs in the playlist's own
+/// order (moving and removing them is in the songs' context menu).
 struct PlaylistDetailView: View {
     let playlistID: String
     @Environment(LibraryModel.self) private var library
-    @State private var playlist: Playlist?
-    @State private var renameText = ""
-    @State private var showRename = false
+    @State private var state: LibraryModel.Load<Playlist> = .loading
+    @State private var request: PlaylistRequest?
 
-    private var tracks: [Song] { playlist?.entry ?? [] }
+    /// The sidebar's entry, which knows about renaming and added songs first.
+    private var listed: Playlist? { library.playlists.first { $0.id == playlistID } }
+    private var loaded: Playlist? {
+        if case let .loaded(playlist) = state { return playlist }
+        return nil
+    }
+    private var name: String { listed?.name ?? loaded?.name ?? "Playlist" }
 
     var body: some View {
         Group {
-            if let playlist {
-                VStack(spacing: 0) {
-                    header(playlist)
-                    Divider()
+            switch state {
+            case .idle, .loading: ProgressView()
+            case let .loaded(playlist): page(playlist)
+            case let .failed(message):
+                LoadFailedView(title: "Can’t Load Playlist", message: message) {
+                    state = .loading
+                    Task { await reload() }
+                }
+            }
+        }
+        .navigationTitle(name)
+        .playlistDialogs($request)
+        .task { await reload() }
+        // Songs were added from elsewhere.
+        .onChange(of: listed?.songCount) { _, count in
+            guard let count, let loaded, count != loaded.entry?.count ?? 0 else { return }
+            Task { await reload() }
+        }
+    }
+
+    private func page(_ playlist: Playlist) -> some View {
+        let tracks = playlist.entry ?? []
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                CollectionHeader(coverArt: tracks.isEmpty ? nil : playlist.coverArt, title: name, tracks: tracks) {
+                    Text("Playlist").font(.geist(14, .medium)).foregroundStyle(.ink)
+                    if let owner = playlist.owner { Text("· \(owner)") }
+                    if let changed = playlist.changed {
+                        Text("· Updated \(changed.formatted(.relative(presentation: .named)))")
+                    }
+                } actions: {
+                    Menu {
+                        PlaylistMenuItems(playlist: listed ?? playlist, request: $request)
+                    } label: {
+                        Label("Playlist Options", systemImage: "ellipsis")
+                    }
+                    .menuStyle(.button)
+                    .menuIndicator(.hidden)
+                    .buttonStyle(IconButtonStyle())
+                    .fixedSize()
+                    .help("Playlist Options")
+                }
+                if let comment = playlist.comment, !comment.isEmpty {
+                    Text(comment)
+                        .font(.geist(13)).lineSpacing(3).foregroundStyle(.ink2)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: 680, alignment: .leading)
+                        .padding(.horizontal, 24).padding(.bottom, 20)
+                }
+                if tracks.isEmpty {
+                    ContentUnavailableView("No Songs Yet", systemImage: "music.note.list",
+                                           description: Text("Drag songs onto this playlist in the sidebar."))
+                        .frame(maxWidth: .infinity).padding(.top, 40)
+                } else {
                     TrackTableView(
                         tracks: tracks,
                         columns: [.title, .artist, .album, .genre, .quality, .time],
                         onRemoveFromPlaylist: { offsets in remove(offsets) },
-                        onMovePlaylist: { offsets, destination in move(offsets, to: destination) }
+                        onMovePlaylist: { offsets, destination in move(offsets, to: destination) },
+                        fitsContent: true
                     )
                 }
-            } else {
-                ProgressView()
             }
+            .padding(.bottom, 24)
         }
-        .navigationTitle(playlist?.name ?? "Playlist")
-        .task(id: playlistID) { await reload() }
-        .alert("Rename Playlist", isPresented: $showRename) {
-            TextField("Name", text: $renameText)
-            Button("Save") {
-                let name = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !name.isEmpty else { return }
-                Task {
-                    await library.renamePlaylist(id: playlistID, to: name)
-                    await reload()
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        }
-    }
-
-    @ViewBuilder
-    private func header(_ playlist: Playlist) -> some View {
-        HStack(alignment: .top, spacing: 16) {
-            ArtworkView(coverArt: playlist.coverArt, size: 96, cornerRadius: 8)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(playlist.name).font(.title2).bold()
-                Text(trackSummary(tracks)).foregroundStyle(.secondary)
-                HStack { PlayShuffleButtons(tracks: tracks) }
-                    .padding(.top, 4)
-            }
-            Spacer()
-
-            // Options live in the header now that the window toolbar is replaced
-            // by the custom now-playing bar.
-            Menu {
-                Button("Rename…") {
-                    renameText = playlist.name
-                    showRename = true
-                }
-            } label: {
-                Label("Playlist Options", systemImage: "ellipsis.circle")
-                    .labelStyle(.iconOnly)
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("Playlist Options")
-        }
-        .padding()
     }
 
     // MARK: - Edits
 
     private func reload() async {
-        playlist = await library.playlist(id: playlistID)
+        do throws(SubsonicError) {
+            state = .loaded(try await library.playlist(id: playlistID))
+        } catch {
+            // What's shown already beats an error.
+            if loaded == nil { state = .failed(error.userMessage) }
+        }
     }
 
-    private func remove(_ offsets: IndexSet) {
-        let indexes = Array(offsets)
-        playlist?.entry?.remove(atOffsets: offsets) // optimistic
+    /// Show the new order right away; the server's word follows.
+    private func edit(_ change: (inout [Song]) -> Void, save: @escaping (Playlist) async -> Void) {
+        guard var playlist = loaded, var songs = playlist.entry else { return }
+        change(&songs)
+        playlist.entry = songs
+        state = .loaded(playlist)
         Task {
-            await library.removeFromPlaylist(id: playlistID, indexes: indexes)
+            await save(playlist)
             await reload()
         }
     }
 
+    private func remove(_ offsets: IndexSet) {
+        edit { $0.remove(atOffsets: offsets) } save: { _ in
+            await library.removeFromPlaylist(id: playlistID, indexes: Array(offsets))
+        }
+    }
+
     private func move(_ offsets: IndexSet, to destination: Int) {
-        guard var order = playlist?.entry else { return }
-        order.move(fromOffsets: offsets, toOffset: destination)
-        playlist?.entry = order // optimistic
-        let ids = order.map(\.id)
-        let name = playlist?.name ?? ""
-        Task {
-            await library.reorderPlaylist(id: playlistID, name: name, songIds: ids)
-            await reload()
+        edit { $0.move(fromOffsets: offsets, toOffset: destination) } save: { playlist in
+            await library.reorderPlaylist(id: playlistID, name: name, songIds: (playlist.entry ?? []).map(\.id))
         }
     }
 }
