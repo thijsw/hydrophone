@@ -14,16 +14,16 @@ struct DiscHeaderTests {
         let tracks = [song("a", disc: 1, track: 1), song("b", disc: 1, track: 2),
                       song("c", disc: 2, track: 1)]
         let rows = TrackTableRow.build(tracks: tracks, headers: [:])
-        #expect(rows == [.header("Disc 1"), .track(0), .track(1),
-                         .header("Disc 2"), .track(2)])
+        #expect(rows == [.header(DiscHeader(disc: 1)), .track(0), .track(1),
+                         .header(DiscHeader(disc: 2)), .track(2)])
     }
 
     @Test func discSubtitleJoinsTheHeader() {
         let tracks = [song("a", disc: 1, track: 1), song("b", disc: 2, track: 1)]
         let rows = TrackTableRow.build(
             tracks: tracks, headers: [2: "Live at Wembley"])
-        #expect(rows.contains(.header("Disc 1")))
-        #expect(rows.contains(.header("Disc 2 · Live at Wembley")))
+        #expect(rows.contains(.header(DiscHeader(disc: 1))))
+        #expect(rows.contains(.header(DiscHeader(disc: 2, subtitle: "Live at Wembley"))))
     }
 
     @Test func singleDiscStaysHeaderless() {
