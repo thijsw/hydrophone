@@ -81,7 +81,7 @@ private struct PanelRow: View {
             .lineLimit(1)
             .padding(.horizontal, 8)
             .frame(height: 28)
-            .background(.primary.opacity(hovering ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 6))
+            .background(Color.primary.opacity(hovering ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

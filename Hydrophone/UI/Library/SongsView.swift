@@ -178,7 +178,7 @@ private struct CheckRowStyle: ToggleStyle {
                 }
                 .padding(.horizontal, 8)
                 .frame(height: 26)
-                .background(.primary.opacity(hovering ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 6))
+                .background(Color.primary.opacity(hovering ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 6))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

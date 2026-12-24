@@ -107,7 +107,8 @@ struct QuickSearchView: View {
             .lineLimit(1)
             .padding(.horizontal, 12)
             .frame(height: 44)
-            .background(isSelected ? AnyShapeStyle(.primary.opacity(0.1)) : AnyShapeStyle(.clear),
+            // `Color.primary`: the plain `.primary` style all but vanishes on glass.
+            .background(Color.primary.opacity(isSelected ? 0.1 : 0),
                         in: RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
         }
