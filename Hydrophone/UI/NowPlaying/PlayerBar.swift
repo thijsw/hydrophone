@@ -3,21 +3,27 @@ import SwiftUI
 /// The player under every page: what's on, the transport, and where it goes.
 struct PlayerBar: View {
     @Binding var showQueue: Bool
+    @State private var width: CGFloat = .infinity
+
+    /// Next to the queue there isn't room for everything: the song's title goes first.
+    private var isNarrow: Bool { width < 760 }
+    private var isTiny: Bool { width < 560 }
 
     var body: some View {
-        HStack(spacing: 24) {
-            CurrentTrackLabel()
+        HStack(spacing: isNarrow ? 16 : 24) {
+            CurrentTrackLabel(hasStar: !isNarrow)
                 .frame(maxWidth: .infinity, alignment: .leading)
             VStack(spacing: 4) {
                 TransportCluster()
                 ScrubberBar()
             }
-            .frame(minWidth: 260, maxWidth: 520)
-            PlayerBarOutput(showQueue: $showQueue)
-                .frame(maxWidth: .infinity, alignment: .trailing)
+            .frame(minWidth: isNarrow ? 200 : 260, maxWidth: isNarrow ? 240 : 520)
+            PlayerBarOutput(showQueue: $showQueue, hasDetails: !isNarrow, hasVolume: !isTiny)
+                .frame(maxWidth: isNarrow ? nil : .infinity, alignment: .trailing)
         }
         .padding(.horizontal, 16)
         .frame(height: 72)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(.raised)
         .overlay(alignment: .top) { Rectangle().fill(.hairline).frame(height: 1) }
         .accessibilityElement(children: .contain)
@@ -26,6 +32,7 @@ struct PlayerBar: View {
 }
 
 private struct CurrentTrackLabel: View {
+    let hasStar: Bool
     @Environment(AppModel.self) private var app
     @Environment(PlayerModel.self) private var player
     @Environment(LibraryModel.self) private var library
@@ -48,8 +55,10 @@ private struct CurrentTrackLabel: View {
                 }
                 .lineLimit(1)
 
-                StarButton(isStarred: library.isStarred(song)) {
-                    Task { await library.toggleStarred(song) }
+                if hasStar {
+                    StarButton(isStarred: library.isStarred(song)) {
+                        Task { await library.toggleStarred(song) }
+                    }
                 }
             }
         } else {
@@ -60,12 +69,15 @@ private struct CurrentTrackLabel: View {
 
 private struct PlayerBarOutput: View {
     @Binding var showQueue: Bool
+    /// With the format and the output device.
+    let hasDetails: Bool
+    let hasVolume: Bool
     @Environment(PlayerModel.self) private var player
 
     var body: some View {
         @Bindable var player = player
         HStack(spacing: 8) {
-            if let song = player.currentTrack {
+            if hasDetails, let song = player.currentTrack {
                 if let format = song.formatLabel {
                     Badge(text: format, isHiRes: song.isHiRes).fixedSize()
                 }
@@ -84,13 +96,15 @@ private struct PlayerBarOutput: View {
                 .buttonStyle(IconButtonStyle(isOn: showQueue && player.hasNowPlayingContent))
                 .disabled(!player.hasNowPlayingContent)
                 .help(showQueue ? "Hide Queue" : "Show Queue")
-            Image(systemName: player.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                .font(.system(size: 12)).foregroundStyle(.ink2)
-                .frame(width: 18)
-                .accessibilityHidden(true)
-            SlimSlider(value: $player.volume)
-                .frame(width: 84)
-                .accessibilityLabel("Volume")
+            if hasVolume {
+                Image(systemName: player.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                    .font(.system(size: 12)).foregroundStyle(.ink2)
+                    .frame(width: 18)
+                    .accessibilityHidden(true)
+                SlimSlider(value: $player.volume)
+                    .frame(width: 84)
+                    .accessibilityLabel("Volume")
+            }
         }
     }
 }

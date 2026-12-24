@@ -17,7 +17,14 @@ struct RootView: View {
     @AppStorage(AppCommand.queueKey) private var showQueue = false
     /// User-resizable (via the grab strip on its leading edge).
     @AppStorage("queuePanelWidth") private var queueWidth = 296.0
-    private static let queueWidthRange = 260.0...480.0
+    /// The room for the page and the queue together.
+    @State private var detailWidth = Double.infinity
+    /// Leaves the page and the player enough room in a small window.
+    private var queueWidthRange: ClosedRange<Double> {
+        let least = 260.0
+        return least...(detailWidth - 420).clamped(to: least...480)
+    }
+    private var shownQueueWidth: Double { queueWidth.clamped(to: queueWidthRange) }
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
@@ -26,33 +33,41 @@ struct RootView: View {
                 set: { if let section = $0 { open(section) } }
             ), onReselect: { open(navigator.section) }, tint: tint)
         } detail: {
-            VStack(spacing: 0) {
-                // This line keeps scrolling content from running up under the
-                // transparent toolbar: scroll views only underlap a safe-area
-                // edge they sit flush against, and without a NavigationStack
-                // nothing would blur what pokes through.
-                Rectangle().fill(navigator.album == nil ? .hairline : .clear).frame(height: 1)
-                // The queue is a pane INSIDE the detail column, deliberately
-                // NOT `.inspector`, which shoves the sidebar and the toolbar
-                // around while it opens.
-                HStack(spacing: 0) {
-                    detail.frame(maxWidth: .infinity, maxHeight: .infinity)
-                    if queueVisible {
-                        Rectangle().fill(.hairline).frame(width: 1)
-                        QueuePanel()
-                            .frame(width: queueWidth.clamped(to: Self.queueWidthRange))
-                            .transition(.move(edge: .trailing))
-                            .overlay(alignment: .leading) {
-                                PanelResizeHandle(width: $queueWidth, range: Self.queueWidthRange)
-                                    .offset(x: -5)
-                            }
-                    }
+            // The queue is a pane INSIDE the detail column, deliberately
+            // NOT `.inspector`, which shoves the sidebar and the toolbar
+            // around while it opens.
+            HStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    // This line keeps scrolling content from running up under the
+                    // transparent toolbar: scroll views only underlap a safe-area
+                    // edge they sit flush against, and without a NavigationStack
+                    // nothing would blur what pokes through.
+                    Rectangle().fill(navigator.album == nil ? .hairline : .clear).frame(height: 1)
+                    detail.frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+                    // It drops controls next to the queue: animated, they'd
+                    // slide across each other.
+                    PlayerBar(showQueue: $showQueue).transaction { $0.animation = nil }
                 }
-                // Keyed on visibility only, so resizing stays live.
-                .animation(.easeInOut(duration: 0.22), value: queueVisible)
-                .clipped()
-                PlayerBar(showQueue: $showQueue)
+                if queueVisible {
+                    // Its background goes on up under the toolbar.
+                    QueuePanel()
+                        .frame(width: shownQueueWidth)
+                        .overlay(alignment: .leading) {
+                            Rectangle().fill(.hairline).frame(width: 1).ignoresSafeArea()
+                        }
+                        .overlay(alignment: .leading) {
+                            PanelResizeHandle(width: Binding(get: { shownQueueWidth }, set: { queueWidth = $0 }),
+                                              range: queueWidthRange)
+                                .offset(x: -5)
+                        }
+                        .transition(.move(edge: .trailing))
+                        // Else the page is drawn over it as it leaves.
+                        .zIndex(1)
+                }
             }
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { detailWidth = $0 }
+            // Keyed on visibility only, so resizing stays live.
+            .animation(.easeInOut(duration: 0.22), value: queueVisible)
             .background(alignment: .top) { pageBackground }
         }
         .toolbarBackground(.hidden, for: .windowToolbar)
@@ -71,6 +86,8 @@ struct RootView: View {
         }
         .searchable(text: $searchText, isPresented: $searchPresented,
                     placement: .toolbar, prompt: "Search library")
+        // Over the queue, not half over the page.
+        .background { SearchFieldWidth(limit: queueVisible ? shownQueueWidth - 24 : nil) }
         // ⌘F focuses the search field — a hidden shortcut button, since
         // .searchable has no command-level focus hook.
         .background {
