@@ -22,45 +22,51 @@ struct SidebarView: View {
     private let iconColor = Color("AccentColor")
 
     var body: some View {
-        List(selection: $selection) {
-            libraryItem("Home", "house", .home)
+        VStack(spacing: 0) {
+            // Keeps the list from sitting flush against the toolbar, where macOS 26 draws an
+            // opaque band over the tint. The server isn't a `safeAreaInset` because rows show
+            // through that there.
+            Color.clear.frame(height: 1)
+            List(selection: $selection) {
+                libraryItem("Home", "house", .home)
 
-            Section("Library") {
-                libraryItem("Albums", "square.stack", .albums)
-                libraryItem("Artists", "music.mic", .artists)
-                libraryItem("Songs", "music.note.list", .songs)
-                libraryItem("Starred", "star", .starred)
-            }
+                Section("Library") {
+                    libraryItem("Albums", "square.stack", .albums)
+                    libraryItem("Artists", "music.mic", .artists)
+                    libraryItem("Songs", "music.note.list", .songs)
+                    libraryItem("Starred", "star", .starred)
+                }
 
-            Section {
-                if library.playlists.isEmpty {
-                    Text("No playlists")
-                        .foregroundStyle(.secondary)
-                        .font(.callout)
-                } else {
-                    ForEach(library.playlists) { playlist in
-                        playlistRow(playlist)
+                Section {
+                    if library.playlists.isEmpty {
+                        Text("No playlists")
+                            .foregroundStyle(.secondary)
+                            .font(.callout)
+                    } else {
+                        ForEach(library.playlists) { playlist in
+                            playlistRow(playlist)
+                        }
+                    }
+                } header: {
+                    HStack {
+                        Text("Playlists")
+                        Spacer()
+                        Button {
+                            newName = ""
+                            showNewPlaylist = true
+                        } label: {
+                            Image(systemName: "plus")
+                        }
+                        .buttonStyle(.plain)
+                        .help("New Playlist")
+                        .accessibilityLabel("New Playlist")
                     }
                 }
-            } header: {
-                HStack {
-                    Text("Playlists")
-                    Spacer()
-                    Button {
-                        newName = ""
-                        showNewPlaylist = true
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                    .buttonStyle(.plain)
-                    .help("New Playlist")
-                    .accessibilityLabel("New Playlist")
-                }
             }
+            .background(ListSelectionHighlightDisabler())
+            .background(ListReselectMonitor(onReselect: onReselect))
+            serverButton
         }
-        .background(ListSelectionHighlightDisabler())
-        .background(ListReselectMonitor(onReselect: onReselect))
-        .safeAreaInset(edge: .bottom, spacing: 0) { serverButton }
         .background(alignment: .top) {
             if let tint {
                 LinearGradient(colors: [tint.opacity(0.3), .clear], startPoint: .top, endPoint: .bottom)
