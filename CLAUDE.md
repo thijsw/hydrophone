@@ -71,6 +71,11 @@ swiftlint   # config in .swiftlint.yml; must pass clean
   means "playing" and nothing else.
 - The queue panel is NOT `.inspector` and lives inside the detail column;
   otherwise toggling it shoves the split view and toolbar around.
+  Its header is a title bar accessory (`TitlebarAccessory`), which moves the
+  search field over; views under the toolbar don't get clicks.
+- Reach under the toolbar with `.background(_:)`, which does so by itself. An
+  `ignoresSafeArea` beside the queue relayouts the window on every player tick
+  (check CPU while playing: ~3 %).
 - No custom toolbar items on the sidebar column: they break the whole toolbar.
 - NSToolbar swallows right-clicks on its items — no context menus there.
 - The main scene is a single `Window`, not `WindowGroup`: App Review requires

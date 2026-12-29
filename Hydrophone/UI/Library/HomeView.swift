@@ -164,7 +164,7 @@ private struct HomeCard: View {
                     .font(.geist(24, .medium)).kerning(-0.4).foregroundStyle(.ink)
                     .lineLimit(2)
                 Text(detail).font(.geist(13)).foregroundStyle(.ink2).lineLimit(2)
-                Button(action, action: play)
+                Button(action, systemImage: "play.fill", action: play)
                     .buttonStyle(PillButtonStyle(kind: .filled))
                     .padding(.top, 8)
             }

@@ -75,7 +75,7 @@ private struct SongFilterBar: View {
                     }
                 }
             }
-            Button("Shuffle") { player.play(tracks: shown.shuffled()) }
+            Button("Shuffle", systemImage: "shuffle") { player.play(tracks: shown.shuffled()) }
                 .buttonStyle(PillButtonStyle())
                 .disabled(shown.isEmpty)
         }

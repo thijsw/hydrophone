@@ -210,12 +210,12 @@ struct ArtistDetailView: View {
             PageTitle(artist.name)
             if !albums.isEmpty { Text(albumSummary).font(.geistMono(12)).foregroundStyle(.ink2) }
             HStack(spacing: 8) {
-                Button("Play") { app.play(albums: albums) }
+                Button("Play", systemImage: "play.fill") { app.play(albums: albums) }
                     .buttonStyle(PillButtonStyle(kind: .filled))
                     .disabled(albums.isEmpty)
-                Button("Shuffle") { app.play(albums: albums, shuffled: true) }
+                Button("Shuffle", systemImage: "shuffle") { app.play(albums: albums, shuffled: true) }
                     .disabled(albums.isEmpty)
-                Button("Radio") { app.startRadio(from: artist) }
+                Button("Radio", systemImage: "dot.radiowaves.left.and.right") { app.startRadio(from: artist) }
                     .help("Play a mix of this artist and similar music")
             }
             .buttonStyle(PillButtonStyle())

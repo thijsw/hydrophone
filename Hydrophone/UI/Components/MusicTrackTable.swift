@@ -33,8 +33,15 @@ private final class InnerTableView: NSTableView {
 /// All external index semantics (selection binding, onPlay, drag) stay in
 /// *displayed*-track space; the coordinator's delegate methods translate.
 enum TrackTableRow: Equatable {
-    case header(String)
+    case header(DiscHeader)
     case track(Int)   // index into the displayed track order
+
+    var height: CGFloat {
+        switch self {
+        case .header: TrackTableMetrics.discHeaderHeight
+        case .track: TrackTableMetrics.rowHeight
+        }
+    }
 
     static func build(tracks: [Song], headers: [Int: String]?) -> [TrackTableRow] {
         let plain = tracks.indices.map(TrackTableRow.track)
@@ -47,13 +54,18 @@ enum TrackTableRow: Equatable {
             let disc = track.discNumber ?? 1
             if disc != current {
                 current = disc
-                let title = headers[disc].map { "Disc \(disc) · \($0)" } ?? "Disc \(disc)"
-                rows.append(.header(title))
+                rows.append(.header(DiscHeader(disc: disc, subtitle: headers[disc])))
             }
             rows.append(.track(index))
         }
         return rows
     }
+}
+
+/// What a disc's header says.
+struct DiscHeader: Equatable {
+    let disc: Int
+    var subtitle: String?
 }
 
 /// What decides the rows and their order. Comparing is quick while the
@@ -132,6 +144,8 @@ struct MusicTrackTable: NSViewRepresentable {
         var pendingScrollSave: DispatchWorkItem?
 
         private(set) var rows: [TrackTableRow] = []
+        /// Of all rows together, for a table that shows them all.
+        private(set) var rowsHeight: CGFloat = 0
 
         init(_ parent: MusicTrackTable) { self.parent = parent }
 
@@ -152,6 +166,12 @@ struct MusicTrackTable: NSViewRepresentable {
             let selected = Set(parent.selection.compactMap { displayed.indices.contains($0) ? displayed[$0].id : nil })
             displayed = sortColumn?.sorted(parent.tracks, ascending: ascending) ?? parent.tracks
             rows = TrackTableRow.build(tracks: displayed, headers: activeDiscHeaders)
+            let height = rows.reduce(0) { $0 + $1.height }
+            if height != rowsHeight {
+                rowsHeight = height
+                // Sorting can add or remove disc headers without SwiftUI knowing.
+                table?.enclosingScrollView?.invalidateIntrinsicContentSize()
+            }
             guard !selected.isEmpty else { return }
             let selection = Set(displayed.indices.filter { selected.contains(displayed[$0].id) })
             // Not during the view update this runs in.
@@ -194,12 +214,13 @@ struct MusicTrackTable: NSViewRepresentable {
         func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
 
         func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-            trackIndex(atRow: row) == nil ? NSTableRowView() : TrackRowView()
+            // Not a group row: the system gives those a bar, bold text and
+            // extra space of its own.
+            if case let .header(header) = rows[row] { return DiscHeaderRowView(header) }
+            return TrackRowView()
         }
 
-        func tableView(_ tableView: NSTableView, isGroupRow row: Int) -> Bool {
-            trackIndex(atRow: row) == nil
-        }
+        func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat { rows[row].height }
 
         func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
             trackIndex(atRow: row) != nil
@@ -225,12 +246,10 @@ struct MusicTrackTable: NSViewRepresentable {
         }
 
         func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-            guard let index = trackIndex(atRow: row) else {
-                // Group rows get a single full-width view (tableColumn is nil).
-                if case let .header(title) = rows[row] { return discHeaderCell(title) }
-                return nil
-            }
             guard let id = tableColumn?.identifier.rawValue else { return nil }
+            guard let index = trackIndex(atRow: row) else {
+                return id == TrackColumn.title.id ? spokenHeader(atRow: row) : nil
+            }
             let song = displayed[index]
 
             switch id {
@@ -249,20 +268,14 @@ struct MusicTrackTable: NSViewRepresentable {
             }
         }
 
-        @MainActor private func discHeaderCell(_ title: String) -> NSTableCellView {
-            let label = NSTextField(labelWithString: title)
-            label.font = .geist(12, .medium)
-            label.textColor = Palette.ink2
-            label.lineBreakMode = .byTruncatingTail
-            label.translatesAutoresizingMaskIntoConstraints = false
+        /// VoiceOver reads a row's cells, not the row view that draws the header.
+        @MainActor private func spokenHeader(atRow row: Int) -> NSView? {
+            guard case let .header(header) = rows[row] else { return nil }
             let cell = NSTableCellView()
-            cell.textField = label
-            cell.addSubview(label)
-            NSLayoutConstraint.activate([
-                label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 8),
-                label.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor, constant: -8),
-                label.centerYAnchor.constraint(equalTo: cell.centerYAnchor)
-            ])
+            cell.setAccessibilityElement(true)
+            cell.setAccessibilityRole(.staticText)
+            cell.setAccessibilityLabel(["Disc \(header.disc)", header.subtitle].compactMap(\.self)
+                .joined(separator: ", "))
             return cell
         }
 
@@ -432,11 +445,8 @@ extension MusicTrackTable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
         guard fitsContent else { return nil }
-        // Asked for on every layout: only count what disc headers can add to.
-        let rows = discHeaders == nil ? tracks.count
-            : TrackTableRow.build(tracks: tracks, headers: discHeaders).count
         return CGSize(width: proposal.replacingUnspecifiedDimensions().width,
-                      height: TrackTableMetrics.headerHeight + CGFloat(rows) * TrackTableMetrics.rowHeight)
+                      height: TrackTableMetrics.headerHeight + context.coordinator.rowsHeight)
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {

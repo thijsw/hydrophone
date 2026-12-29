@@ -27,7 +27,7 @@ struct AlbumsView: View {
                     // filter owns the ordering.
                     .disabled(library.albumFilter != .none)
                 Spacer()
-                Button("Shuffle") { app.shuffleAlbums() }
+                Button("Shuffle", systemImage: "shuffle") { app.shuffleAlbums() }
                     .disabled(app.isPreparingMix)
                     .help("Play random albums in full (uses the active filter)")
             }

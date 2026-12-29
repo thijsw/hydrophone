@@ -63,6 +63,18 @@ against [Navidrome](https://www.navidrome.org/).
 - Password or API key sign-in, stored in the Keychain
 - Demo server button for trying the app without a server
 
+## Tip: music on the hi-fi, calls on the Mac
+
+Hydrophone can play on a different device than the rest of the Mac. For
+example, send the music to a hi-fi system connected over USB, and keep the
+MacBook's own speakers and microphone for a Teams call. The music keeps playing
+on the hi-fi during the call. System sounds and sound from web pages also stay
+on the MacBook, so they don't come through the music.
+
+Choose the hi-fi under **Settings → Playback → Output device**, and leave the
+sound output in macOS on the MacBook speakers. If the hi-fi is disconnected, the
+music moves to the Mac's sound output until it is connected again.
+
 ## Requirements
 
 - **macOS 14 Sonoma** or later

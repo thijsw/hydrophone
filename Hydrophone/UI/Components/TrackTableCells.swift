@@ -22,6 +22,7 @@ enum TrackTableMetrics {
     static let rowHeight: CGFloat = 36
     static let headerHeight: CGFloat = 28
     static let cellInset: CGFloat = 6
+    static let discHeaderHeight: CGFloat = 46
 }
 
 /// Rounded neutral selection. It reports a normal (not emphasized) background,
@@ -33,6 +34,37 @@ final class TrackRowView: NSTableRowView {
         guard isSelected else { return }
         Palette.selected.setFill()
         NSBezierPath(roundedRect: bounds.insetBy(dx: 0, dy: 0.5), xRadius: 6, yRadius: 6).fill()
+    }
+}
+
+/// Starts a disc: its number and name, set like a track with some space above.
+final class DiscHeaderRowView: NSTableRowView {
+    init(_ header: DiscHeader) {
+        super.init(frame: .zero)
+        let title = Self.label("Disc \(header.disc)", .geist(13, .medium), Palette.ink)
+        let subtitle = Self.label(header.subtitle ?? "", .geist(13), Palette.ink2)
+        subtitle.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        [title, subtitle].forEach(addSubview)
+        NSLayoutConstraint.activate([
+            // In line with the cover above the table.
+            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            title.centerYAnchor.constraint(equalTo: bottomAnchor, constant: -TrackTableMetrics.rowHeight / 2),
+            subtitle.leadingAnchor.constraint(equalTo: title.trailingAnchor, constant: 8),
+            subtitle.lastBaselineAnchor.constraint(equalTo: title.lastBaselineAnchor),
+            subtitle.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -12)
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) not supported") }
+
+    private static func label(_ text: String, _ font: NSFont, _ color: NSColor) -> NSTextField {
+        let label = NSTextField(labelWithString: text)
+        label.font = font
+        label.textColor = color
+        label.lineBreakMode = .byTruncatingTail
+        label.translatesAutoresizingMaskIntoConstraints = false
+        return label
     }
 }
 

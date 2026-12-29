@@ -42,7 +42,12 @@ private struct CurrentTrackLabel: View {
                 .accessibilityLabel("Show Album in Library")
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(song.title).font(.geist(13)).foregroundStyle(.ink)
+                    HStack(spacing: 6) {
+                        Text(song.title).font(.geist(13)).foregroundStyle(.ink)
+                        if let format = song.formatLabel {
+                            Badge(text: format, isHiRes: song.isHiRes, isSmall: true).fixedSize()
+                        }
+                    }
                     Text([song.artist, song.album].compactMap(\.self).joined(separator: " — "))
                         .font(.geist(12)).foregroundStyle(.ink2)
                 }
@@ -65,19 +70,14 @@ private struct PlayerBarOutput: View {
     var body: some View {
         @Bindable var player = player
         HStack(spacing: 8) {
-            if let song = player.currentTrack {
-                if let format = song.formatLabel {
-                    Badge(text: format, isHiRes: song.isHiRes).fixedSize()
-                }
-                if let device = player.outputDeviceName {
-                    // All of the name or none of it: a stub says nothing.
-                    ViewThatFits(in: .horizontal) {
-                        Text(device)
-                            .font(.geistMono(11)).foregroundStyle(.ink3)
-                            .lineLimit(1)
-                            .help("Playing on \(device)")
-                        Color.clear.frame(width: 0, height: 1)
-                    }
+            if player.currentTrack != nil, let device = player.outputDeviceName {
+                // All of the name or none of it: a stub says nothing.
+                ViewThatFits(in: .horizontal) {
+                    Text(device)
+                        .font(.geistMono(11)).foregroundStyle(.ink3)
+                        .lineLimit(1)
+                        .help("Playing on \(device)")
+                    Color.clear.frame(width: 0, height: 1)
                 }
             }
             Button { showQueue.toggle() } label: { Label("Queue", systemImage: "list.bullet") }
