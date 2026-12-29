@@ -5,14 +5,10 @@ import UniformTypeIdentifiers
 /// drag-to-reorder, play-from-here and the time each track will start.
 struct QueuePanel: View {
     @Environment(PlayerModel.self) private var player
-    @Environment(LibraryModel.self) private var library
     @State private var clock = QueueClock()
-    @State private var showSave = false
-    @State private var playlistName = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header
             if let current = player.currentTrack {
                 CurrentTrackCard(song: current).padding(.horizontal, 8)
             }
@@ -20,36 +16,7 @@ struct QueuePanel: View {
                 .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 6)
             queue
         }
-        .background(.raised)
         .task(id: QueueClock.id(of: player)) { await clock.follow(player) }
-        .alert("Save Queue as Playlist", isPresented: $showSave) {
-            TextField("Name", text: $playlistName)
-            Button("Save") {
-                let name = playlistName.trimmingCharacters(in: .whitespacesAndNewlines)
-                let ids = player.queue.map(\.id)
-                guard !name.isEmpty else { return }
-                Task { await library.createPlaylist(name: name, songIds: ids) }
-            }
-            Button("Cancel", role: .cancel) {}
-        }
-    }
-
-    private var header: some View {
-        HStack(spacing: 2) {
-            Text("Queue").font(.geist(13, .medium)).foregroundStyle(.ink)
-            Spacer()
-            Button {
-                playlistName = ""
-                showSave = true
-            } label: { Label("Save Queue as Playlist", systemImage: "text.badge.plus") }
-                .help("Save Queue as Playlist")
-            Button { player.clearUpNext() } label: { Label("Clear Up Next", systemImage: "trash") }
-                .help("Clear Up Next")
-                .disabled(player.upNext.isEmpty)
-        }
-        .buttonStyle(IconButtonStyle())
-        .padding(.leading, 16).padding(.trailing, 12)
-        .frame(height: 44)
     }
 
     @ViewBuilder private var queue: some View {
@@ -129,6 +96,43 @@ struct QueuePanel: View {
             }
             let songs = dropped.sorted { $0.index < $1.index }.compactMap(\.song)
             player.insertInQueue(songs, at: index)
+        }
+    }
+}
+
+/// Above the queue, in the window's title bar.
+struct QueueHeader: View {
+    @Environment(PlayerModel.self) private var player
+    @Environment(LibraryModel.self) private var library
+    @State private var showSave = false
+    @State private var playlistName = ""
+
+    var body: some View {
+        // Mirrors the toolbar's back and forward buttons at the other end.
+        HStack(spacing: 8) {
+            Text("Queue").font(.geist(13, .medium)).foregroundStyle(.ink)
+            Spacer()
+            Button {
+                playlistName = ""
+                showSave = true
+            } label: { Label("Save Queue as Playlist", systemImage: "text.badge.plus") }
+                .help("Save Queue as Playlist")
+            Button { player.clearUpNext() } label: { Label("Clear Up Next", systemImage: "trash") }
+                .help("Clear Up Next")
+                .disabled(player.upNext.isEmpty)
+        }
+        .buttonStyle(IconButtonStyle())
+        .padding(.leading, 16).padding(.trailing, 14).padding(.bottom, 1)
+        .frame(maxHeight: .infinity)
+        .alert("Save Queue as Playlist", isPresented: $showSave) {
+            TextField("Name", text: $playlistName)
+            Button("Save") {
+                let name = playlistName.trimmingCharacters(in: .whitespacesAndNewlines)
+                let ids = player.queue.map(\.id)
+                guard !name.isEmpty else { return }
+                Task { await library.createPlaylist(name: name, songIds: ids) }
+            }
+            Button("Cancel", role: .cancel) {}
         }
     }
 }
