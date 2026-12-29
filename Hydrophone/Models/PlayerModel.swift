@@ -22,8 +22,6 @@ final class PlayerModel {
     var position: TimeInterval = 0
     var duration: TimeInterval = 0
     private(set) var lastError: String?
-    /// Known once the engine has opened a device.
-    private(set) var outputDeviceName: String?
 
     var repeatMode: RepeatMode = .off {
         didSet { syncSuccessor() }
@@ -42,7 +40,24 @@ final class PlayerModel {
     /// like the engine does.
     @ObservationIgnored private(set) var handoffs = HandoffLedger()
     var volume: Double = 1.0 {
-        didSet { forward { [volume] in await $0.setVolume(volume) } }
+        didSet {
+            if volume > 0 { mutedVolume = nil }
+            forward { [volume] in await $0.setVolume(volume) }
+        }
+    }
+    /// What to go back to after `toggleMute()`.
+    @ObservationIgnored private var mutedVolume: Double?
+
+    /// Silence, or back to the volume before it. Where that isn't known (the
+    /// slider was dragged to zero), a modest one: full volume would startle.
+    func toggleMute() {
+        if volume > 0 {
+            let before = volume
+            volume = 0
+            mutedVolume = before
+        } else {
+            volume = mutedVolume ?? 0.3
+        }
     }
 
     /// Playing as far as the user is concerned: audio is on, or on its way.
@@ -440,8 +455,6 @@ extension PlayerModel {
             gaplessAdvance(to: token)
         case let .wantNext(token):
             provideNext(after: token)
-        case let .outputChanged(name):
-            outputDeviceName = name
         case .ended:
             state = .stopped
             publishNowPlaying()

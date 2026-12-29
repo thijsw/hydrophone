@@ -17,6 +17,9 @@ final class AppModel {
     /// Server connection + authentication state.
     let connection: ConnectionModel
 
+    /// The output device: the ones there are and the one chosen.
+    let output: OutputModel
+
     /// Where the main window is; the menus go back and forward through it.
     let navigator = Navigator()
 
@@ -189,6 +192,9 @@ final class AppModel {
         self.nowPlaying = nowPlaying
         self.connection = ConnectionModel(client: client, credentials: credentials)
         self.library = LibraryModel(client: client)
+        let output = OutputModel { uid in Task { await playback.setOutputDevice(uid: uid) } }
+        self.output = output
+        Task { await output.watch() }
         self.player = PlayerModel(playback: playback, nowPlaying: nowPlaying,
                                   scrobbler: { id, submission in
             // Best-effort: a failed scrobble should never surface in the UI.

@@ -6,6 +6,7 @@ import SwiftUI
 struct SlimSlider: View {
     @Binding var value: Double
     var range: ClosedRange<Double> = 0...1
+    var fill: Color = .ink
     /// Fill while hovered or dragged.
     var activeFill: Color = .ink
     /// Spoken value for assistive tech (e.g. "1:23 of 4:05"); defaults to a
@@ -32,7 +33,7 @@ struct SlimSlider: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(.well)
                     .frame(height: trackHeight)
-                Capsule().fill(active ? activeFill : .ink)
+                Capsule().fill(active ? activeFill : fill)
                     .frame(width: fraction * width, height: trackHeight)
                 Circle().fill(.ink)
                     .frame(width: thumbSize, height: thumbSize)

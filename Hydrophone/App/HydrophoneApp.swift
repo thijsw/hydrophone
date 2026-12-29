@@ -21,6 +21,7 @@ struct HydrophoneApp: App {
                 .environment(app.library)
                 .environment(app.connection)
                 .environment(app.navigator)
+                .environment(app.output)
                 .frame(minWidth: 1000, minHeight: 560)
         }
         .defaultSize(width: 1180, height: 760)
@@ -41,8 +42,8 @@ struct HydrophoneApp: App {
 
         Settings {
             SettingsView()
-                .environment(app)
                 .environment(app.connection)
+                .environment(app.output)
         }
 
         MenuBarExtra("Hydrophone", image: "MenuBarIcon") {
