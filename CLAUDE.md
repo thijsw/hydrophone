@@ -76,6 +76,8 @@ swiftlint   # config in .swiftlint.yml; must pass clean
 - Reach under the toolbar with `.background(_:)`, which does so by itself. An
   `ignoresSafeArea` beside the queue relayouts the window on every player tick
   (check CPU while playing: ~3 %).
+- The window and its page sit in `FixedMinimum`. Without it, any text that
+  changes has AppKit measure every list and page for the window's minimum size.
 - No custom toolbar items on the sidebar column: they break the whole toolbar.
 - NSToolbar swallows right-clicks on its items — no context menus there.
 - The main scene is a single `Window`, not `WindowGroup`: App Review requires
