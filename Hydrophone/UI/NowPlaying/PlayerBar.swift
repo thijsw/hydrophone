@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The player under every page: what's on, the transport, and where it goes.
+/// The player under every page, while there is something in the queue: what's on,
+/// the transport, and where it goes.
 struct PlayerBar: View {
     @Binding var showQueue: Bool
 
@@ -57,15 +58,12 @@ private struct CurrentTrackLabel: View {
                     Task { await library.toggleStarred(song) }
                 }
             }
-        } else {
-            Text("Nothing playing").font(.geist(13)).foregroundStyle(.ink3)
         }
     }
 }
 
 private struct PlayerBarOutput: View {
     @Binding var showQueue: Bool
-    @Environment(PlayerModel.self) private var player
 
     var body: some View {
         HStack(spacing: 16) {
@@ -76,8 +74,7 @@ private struct PlayerBarOutput: View {
             }
             .frame(maxWidth: 184, alignment: .leading)
             Button { showQueue.toggle() } label: { Label("Queue", systemImage: "list.bullet") }
-                .buttonStyle(IconButtonStyle(isOn: showQueue && player.hasNowPlayingContent))
-                .disabled(!player.hasNowPlayingContent)
+                .buttonStyle(IconButtonStyle(isOn: showQueue))
                 .help(showQueue ? "Hide Queue" : "Show Queue")
         }
     }

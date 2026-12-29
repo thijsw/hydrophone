@@ -58,8 +58,11 @@ struct RootView: View {
                 }
                 // Keyed on visibility only, so resizing stays live.
                 .animation(.easeInOut(duration: 0.22), value: queueVisible)
-                PlayerBar(showQueue: $showQueue)
+                if player.hasNowPlayingContent {
+                    PlayerBar(showQueue: $showQueue).transition(.move(edge: .bottom))
+                }
             }
+            .animation(.easeInOut(duration: 0.22), value: player.hasNowPlayingContent)
             .background(alignment: .top) { pageBackground }
         }
         .background {
