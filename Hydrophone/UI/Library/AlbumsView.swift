@@ -6,16 +6,15 @@ struct AlbumsView: View {
     @Environment(AppModel.self) private var app
     @Environment(LibraryModel.self) private var library
 
-    /// Tracks the top-visible album id (see `Binding.scrollMemory`); cleared
-    /// on filter/sort changes (a new ordering starts at the top). A saved id
-    /// missing after relaunch (deep pagination) is a harmless no-op.
-    @AppStorage("albumsScrollID") private var storedScrollID = ""
+    private static let scrollKey = "albumsScrollID"
     /// The restore has been consumed by a user scroll (see `scrollMemory`).
     @State private var scrollRestored = false
 
+    /// Tracks the top-visible album id (see `Binding.scrollMemory`); cleared
+    /// on filter/sort changes (a new ordering starts at the top). A saved id
+    /// missing after relaunch (deep pagination) is a harmless no-op.
     private var scrollBinding: Binding<Album.ID?> {
-        .scrollMemory(read: { storedScrollID }, write: { storedScrollID = $0 },
-                      consumed: $scrollRestored)
+        .scrollMemory(key: Self.scrollKey, consumed: $scrollRestored)
     }
 
     var body: some View {
@@ -98,7 +97,7 @@ struct AlbumsView: View {
         Binding(
             get: { library.albumFilter },
             set: { filter in
-                storedScrollID = ""
+                UserDefaults.standard.removeObject(forKey: Self.scrollKey)
                 Task { await library.changeAlbumFilter(to: filter) }
             }
         )
@@ -117,7 +116,7 @@ struct AlbumsView: View {
             Picker("Sort By", selection: Binding(
                 get: { library.albumSortType },
                 set: { type in
-                    storedScrollID = ""
+                    UserDefaults.standard.removeObject(forKey: Self.scrollKey)
                     Task { await library.changeAlbumSort(to: type) }
                 }
             )) {
