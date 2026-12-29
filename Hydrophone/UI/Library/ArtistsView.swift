@@ -116,16 +116,14 @@ struct ArtistDetailView: View {
 
     private var bioExpanded: Bool { bioExpandedID == artist.id }
 
-    /// Per-artist scroll memory (see `Binding.scrollMemory`): scoped by
-    /// artist id so only Back-from-an-album restores; the first album is the
-    /// top id.
-    @AppStorage("artistDetailScroll") private var storedScroll = ""
     /// The restore has been consumed by a user scroll (see `scrollMemory`).
     @State private var scrollRestored = false
 
+    /// Per-artist scroll memory (see `Binding.scrollMemory`): scoped by
+    /// artist id so only Back-from-an-album restores; the first album is the
+    /// top id.
     private var scrollBinding: Binding<Album.ID?> {
-        .scrollMemory(read: { storedScroll }, write: { storedScroll = $0 },
-                      consumed: $scrollRestored, scope: artist.id,
+        .scrollMemory(key: "artistDetailScroll", consumed: $scrollRestored, scope: artist.id,
                       topIDs: { Set(albums.prefix(1).map(\.id)) })
     }
 

@@ -26,44 +26,7 @@ struct RootView: View {
                 set: { if let section = $0 { open(section) } }
             ), onReselect: { open(navigator.section) }, tint: tint)
         } detail: {
-            VStack(spacing: 0) {
-                // The queue is a pane INSIDE the detail column, deliberately
-                // NOT `.inspector`, which shoves the sidebar and the toolbar
-                // around while it opens.
-                HStack(spacing: 0) {
-                    // The point above it keeps scrolling content from running up
-                    // under the transparent toolbar: scroll views only underlap a
-                    // safe-area edge they sit flush against, and without a
-                    // NavigationStack nothing would blur what pokes through.
-                    detail.frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .padding(.top, 1)
-                        .overlay(alignment: .top) {
-                            Rectangle().fill(navigator.album == nil ? .hairline : .clear).frame(height: 1)
-                        }
-                        .clipped()
-                    if queueVisible {
-                        // Backgrounds reach up under the toolbar by themselves. With
-                        // `ignoresSafeArea` on the line, every tick of the player
-                        // lays out the whole window.
-                        Color.clear.frame(width: 1).background(.hairline)
-                        QueuePanel()
-                            .frame(width: shownQueueWidth)
-                            .background(.raised)
-                            .transition(.move(edge: .trailing))
-                            .overlay(alignment: .leading) {
-                                PanelResizeHandle(width: $queueWidth, range: Self.queueWidthRange)
-                                    .offset(x: -5)
-                            }
-                    }
-                }
-                // Keyed on visibility only, so resizing stays live.
-                .animation(.easeInOut(duration: 0.22), value: queueVisible)
-                if player.hasNowPlayingContent {
-                    PlayerBar(showQueue: $showQueue).transition(.move(edge: .bottom))
-                }
-            }
-            .animation(.easeInOut(duration: 0.22), value: player.hasNowPlayingContent)
-            .background(alignment: .top) { pageBackground }
+            FixedMinimum { page }
         }
         .background {
             TitlebarAccessory(width: queueVisible ? shownQueueWidth : nil) {
@@ -119,6 +82,48 @@ struct RootView: View {
         .task(id: "\(library.epoch)-\(navigator.section.rawValue)") {
             await load(navigator.section)
         }
+    }
+
+    /// The page with the queue next to it, and the player underneath.
+    private var page: some View {
+        VStack(spacing: 0) {
+            // The queue is a pane INSIDE the detail column, deliberately
+            // NOT `.inspector`, which shoves the sidebar and the toolbar
+            // around while it opens.
+            HStack(spacing: 0) {
+                // The point above it keeps scrolling content from running up
+                // under the transparent toolbar: scroll views only underlap a
+                // safe-area edge they sit flush against, and without a
+                // NavigationStack nothing would blur what pokes through.
+                detail.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.top, 1)
+                    .overlay(alignment: .top) {
+                        Rectangle().fill(navigator.album == nil ? .hairline : .clear).frame(height: 1)
+                    }
+                    .clipped()
+                if queueVisible {
+                    // Backgrounds reach up under the toolbar by themselves. With
+                    // `ignoresSafeArea` on the line, every tick of the player
+                    // lays out the whole window.
+                    Color.clear.frame(width: 1).background(.hairline)
+                    QueuePanel()
+                        .frame(width: shownQueueWidth)
+                        .background(.raised)
+                        .transition(.move(edge: .trailing))
+                        .overlay(alignment: .leading) {
+                            PanelResizeHandle(width: $queueWidth, range: Self.queueWidthRange)
+                                .offset(x: -5)
+                        }
+                }
+            }
+            // Keyed on visibility only, so resizing stays live.
+            .animation(.easeInOut(duration: 0.22), value: queueVisible)
+            if player.hasNowPlayingContent {
+                PlayerBar(showQueue: $showQueue).transition(.move(edge: .bottom))
+            }
+        }
+        .animation(.easeInOut(duration: 0.22), value: player.hasNowPlayingContent)
+        .background(alignment: .top) { pageBackground }
     }
 
     private func load(_ section: SidebarSelection) async {

@@ -1,9 +1,9 @@
 import SwiftUI
 
 extension Binding where Value == String? {
-    /// Bridges a persisted scroll id (an `@AppStorage` string; the empty
-    /// string is the nil sentinel) to the optional binding
-    /// `.scrollPosition(id:)` wants. Views persist scroll (not `@State`)
+    /// Bridges a scroll id kept in the user defaults under `key` to the
+    /// optional binding `.scrollPosition(id:)` wants. Not `@AppStorage`: that
+    /// redraws the page each time another row reaches the top. Views persist scroll (not `@State`)
     /// when opening an album replaces them in the detail column, so Back can
     /// land on the same spot.
     ///
@@ -27,30 +27,24 @@ extension Binding where Value == String? {
     ///   reads as nil, so switching content starts at the top and only Back
     ///   restores.
     @MainActor
-    static func scrollMemory(read: @escaping @MainActor @Sendable () -> String,
-                             write: @escaping @MainActor @Sendable (String) -> Void,
+    static func scrollMemory(key: String,
                              consumed: Binding<Bool>,
                              scope: String? = nil,
                              topIDs: @escaping @MainActor @Sendable () -> Set<String> = { [] }) -> Binding<String?> {
         Binding<String?>(
             get: {
-                guard !consumed.wrappedValue else { return nil }
-                var stored = read()
+                guard !consumed.wrappedValue,
+                      var stored = UserDefaults.standard.string(forKey: key) else { return nil }
                 if let scope {
                     let parts = stored.split(separator: "|", maxSplits: 1).map(String.init)
                     guard parts.count == 2, parts[0] == scope else { return nil }
                     stored = parts[1]
                 }
-                guard !stored.isEmpty, !topIDs().contains(stored) else { return nil }
-                return stored
+                return topIDs().contains(stored) ? nil : stored
             },
             set: { id in
                 consumed.wrappedValue = true
-                switch (id, scope) {
-                case (nil, _): write("")
-                case let (id?, nil): write(id)
-                case let (id?, scope?): write("\(scope)|\(id)")
-                }
+                UserDefaults.standard.set(id.map { id in scope.map { "\($0)|\(id)" } ?? id }, forKey: key)
             }
         )
     }

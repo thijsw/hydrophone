@@ -17,14 +17,13 @@ struct HydrophoneApp: App {
         // lists the window in the Window menu, so it can be reopened after
         // closing (App Review guideline 4).
         Window("Hydrophone", id: "main") {
-            MainWindow()
+            FixedMinimum(width: 1000, height: 560) { MainWindow() }
                 .environment(app)
                 .environment(app.player)
                 .environment(app.library)
                 .environment(app.connection)
                 .environment(app.navigator)
                 .environment(app.output)
-                .frame(minWidth: 1000, minHeight: 560)
         }
         .defaultSize(width: 1180, height: 760)
         .windowToolbarStyle(.unified)

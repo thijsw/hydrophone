@@ -7,15 +7,13 @@ import SwiftUI
 struct HomeView: View {
     @Environment(LibraryModel.self) private var library
 
-    /// Section-level scroll memory (see `Binding.scrollMemory`) — the
-    /// shelves are the scroll targets; the greeting is the top id.
-    @AppStorage("homeScrollID") private var storedScrollID = ""
     /// The restore has been consumed by a user scroll (see `scrollMemory`).
     @State private var scrollRestored = false
 
+    /// Section-level scroll memory (see `Binding.scrollMemory`) — the
+    /// shelves are the scroll targets; the greeting is the top id.
     private var scrollBinding: Binding<String?> {
-        .scrollMemory(read: { storedScrollID }, write: { storedScrollID = $0 },
-                      consumed: $scrollRestored, topIDs: { ["greeting"] })
+        .scrollMemory(key: "homeScrollID", consumed: $scrollRestored, topIDs: { ["greeting"] })
     }
 
     private var allEmpty: Bool {
