@@ -33,7 +33,7 @@ function play(index) {
 
 function renderTime() {
   show('position', duration(position));
-  all('.bar i').forEach((el) => { el.style.width = `${100 * position / album[current][1]}%`; });
+  all('.scrub .bar i').forEach((el) => { el.style.width = `${100 * position / album[current][1]}%`; });
 }
 
 function render() {

@@ -82,7 +82,7 @@
           <div class="queue-list"></div>
       </div>
       <div class="player">
-        <div class="song"><svg class="cover" aria-hidden="true"><use href="#meridian"/></svg><span><b data-show="title"></b><small>Ada Lark — Meridian</small></span></div>
+        <div class="song"><svg class="cover" aria-hidden="true"><use href="#meridian"/></svg><span><b><span data-show="title"></span> <span class="badge small hi-res">24/96</span></b><small>Ada Lark — Meridian</small></span></div>
         <div>
           <div class="transport">
             <button data-do="previous" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5.5v13a1 1 0 0 1-1.55.83L7 13v5H5V6h2v5l9.45-6.33A1 1 0 0 1 18 5.5z"/></svg></button>
@@ -91,7 +91,7 @@
           </div>
           <div class="scrub"><span class="num" data-show="position"></span><div class="bar"><i></i></div><span class="num" data-show="length"></span></div>
         </div>
-        <div class="output"><span class="badge hi-res">24/96</span> <span class="num">USB DAC</span></div>
+        <div class="output"><div>USB DAC</div><div class="bar"><i></i></div></div>
       </div>
     </div>
   </section>
@@ -103,7 +103,7 @@
       <ul class="facts">
         <li><b>Gapless.</b> No silence is added between songs.</li>
         <li><b>ReplayGain.</b> Off, per track or per album, with protection against clipping.</li>
-        <li><b>Output device.</b> Choose one in Settings, including AirPlay. If a USB DAC is unplugged, playback returns to it when it is connected again.</li>
+        <li><b>Output device.</b> Choose one in the player bar, including AirPlay. If a USB DAC is unplugged, playback returns to it when it is connected again.</li>
         <li><b>Transcoding.</b> Optional, to Opus, AAC or MP3. The server also converts formats that the Mac cannot decode.</li>
       </ul>
     </div>
@@ -123,7 +123,7 @@
       <h2>Tip: music on the hi&#8209;fi, calls on the Mac</h2>
       <p class="lead">Hydrophone can play on a different device than the rest of the Mac. Send the music to a hi&#8209;fi system connected over USB, and keep the MacBook’s own speakers and microphone for a Teams call. System sounds and sound from web pages also stay on the MacBook, so they don’t come through the music.</p>
       <ul class="facts">
-        <li><b>In Hydrophone.</b> Choose the hi&#8209;fi under Settings → Playback → Output device.</li>
+        <li><b>In Hydrophone.</b> Click the device name in the player bar and choose the hi&#8209;fi.</li>
         <li><b>In macOS.</b> Leave the sound output on the MacBook speakers. Hydrophone does not change it.</li>
         <li><b>If the hi&#8209;fi is disconnected,</b> the music moves to the Mac’s sound output until it is connected again.</li>
       </ul>
@@ -241,6 +241,18 @@
   <section class="split top" id="changelog">
     <h2>Changelog</h2>
     <div class="releases">
+      <h3>1.1 <time datetime="2026-12-29">December 29, 2026</time></h3>
+      <ul>
+        <li>Choose the output device in the player bar. The volume slider is longer, and a click on the speaker icon mutes.</li>
+        <li>The queue reaches the top of the window.</li>
+        <li>The audio quality is shown beside the song title.</li>
+        <li>The Play, Shuffle and Radio buttons have icons.</li>
+        <li>The player bar is hidden while the queue is empty.</li>
+        <li>Songs added to an empty queue can be played. Before, they were not shown.</li>
+        <li>Songs can be removed from the queue by clicking repeatedly in the same place.</li>
+        <li>Albums with several discs have clearer disc headings, and their last song is no longer cut off.</li>
+        <li>Fixed the sidebar and the selected row in Quick Search on macOS 26.</li>
+      </ul>
       <h3>1.0 <time datetime="2026-12-23">December 23, 2026</time></h3>
       <ul>
         <li>New design for every screen, and a new icon.</li>

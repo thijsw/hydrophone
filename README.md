@@ -32,8 +32,8 @@ against [Navidrome](https://www.navidrome.org/).
 - Switches the output device to each file's sample rate, if the device
   supports it (can be turned off)
 - ReplayGain per track or album, with clipping protection
-- Output device selection, including AirPlay; returns to a USB DAC when it is
-  reconnected
+- Output device selection in the player bar, including AirPlay; returns to a USB
+  DAC when it is reconnected
 
 **Library**
 
@@ -71,7 +71,7 @@ MacBook's own speakers and microphone for a Teams call. The music keeps playing
 on the hi-fi during the call. System sounds and sound from web pages also stay
 on the MacBook, so they don't come through the music.
 
-Choose the hi-fi under **Settings → Playback → Output device**, and leave the
+Click the device name in the player bar to choose the hi-fi, and leave the
 sound output in macOS on the MacBook speakers. If the hi-fi is disconnected, the
 music moves to the Mac's sound output until it is connected again.
 
