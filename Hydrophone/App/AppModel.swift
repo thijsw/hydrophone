@@ -269,6 +269,6 @@ final class AppModel {
         let index = saved.current
             .flatMap { id in entries.firstIndex { $0.id == id } } ?? 0
         let position = TimeInterval(saved.position ?? 0) / 1000
-        player.restoreQueue(entries, currentIndex: index, position: position)
+        player.cue(entries, at: index, position: position)
     }
 }

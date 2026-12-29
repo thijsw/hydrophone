@@ -67,7 +67,7 @@ struct PlayQueueTests {
 
     @Test func restoreAdoptsQueuePausedAtPosition() {
         let player = PlayerModel()
-        player.restoreQueue(songs(["a", "b", "c"]), currentIndex: 1, position: 42)
+        player.cue(songs(["a", "b", "c"]), at: 1, position: 42)
         #expect(player.state == .stopped)              // never auto-plays
         #expect(player.currentTrack?.id == "b")
         #expect(player.queue.count == 3)
@@ -77,21 +77,21 @@ struct PlayQueueTests {
 
     @Test func restoreClampsPositionToDuration() {
         let player = PlayerModel()
-        player.restoreQueue(songs(["a"]), currentIndex: 0, position: 5000)
+        player.cue(songs(["a"]), at: 0, position: 5000)
         #expect(player.position == 100)                // track duration
     }
 
     @Test func restoreNeverClobbersAnActiveQueue() {
         let player = PlayerModel()
         player.play(tracks: songs(["x"]))
-        player.restoreQueue(songs(["a", "b"]), currentIndex: 0, position: 0)
+        player.cue(songs(["a", "b"]), at: 0, position: 0)
         #expect(player.currentTrack?.id == "x")
         #expect(player.queue.map(\.id) == ["x"])
     }
 
     @Test func restoreRejectsOutOfRangeIndex() {
         let player = PlayerModel()
-        player.restoreQueue(songs(["a"]), currentIndex: 5, position: 0)
+        player.cue(songs(["a"]), at: 5, position: 0)
         #expect(player.queue.isEmpty)
     }
 

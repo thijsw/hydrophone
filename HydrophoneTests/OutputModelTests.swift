@@ -2,7 +2,8 @@ import Foundation
 import Testing
 @testable import Hydrophone
 
-@MainActor
+/// Serialized: they share a defaults suite.
+@MainActor @Suite(.serialized)
 struct OutputModelTests {
     private let mac = AudioDevice(id: 1, uid: "mac", name: "MacBook Pro Speakers", kind: .builtIn)
     private let hifi = AudioDevice(id: 2, uid: "hifi", name: "USB hi-fi", kind: .other)
