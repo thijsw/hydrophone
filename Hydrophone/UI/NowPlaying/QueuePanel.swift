@@ -182,6 +182,8 @@ private struct QueueRow: View {
     var onPlay: () -> Void
     var onRemove: () -> Void
     @State private var hovering = false
+    private static let height: CGFloat = 48
+    private static let inset: CGFloat = 8
 
     var body: some View {
         HStack(spacing: 12) {
@@ -208,19 +210,27 @@ private struct QueueRow: View {
             .lineLimit(1)
             Spacer(minLength: 0)
             if hovering {
-                Button(action: onRemove) { Image(systemName: "xmark") }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.ink2)
-                    .help("Remove")
-                    .accessibilityLabel("Remove \(song.title)")
+                // The whole end of the row, so that clicking again in about the
+                // same place removes the next song.
+                Button(action: onRemove) {
+                    Image(systemName: "xmark")
+                        .padding(.trailing, Self.inset)
+                        .frame(width: 40, height: Self.height, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, -Self.inset)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.ink2)
+                .help("Remove")
+                .accessibilityLabel("Remove \(song.title)")
             } else {
                 Text(start.map(QueueClock.text) ?? formatTime(song.duration))
                     .font(.geistMono(11)).foregroundStyle(.ink3)
             }
         }
-        .padding(.horizontal, 8)
-        .frame(height: 48)
+        .padding(.horizontal, Self.inset)
+        .frame(height: Self.height)
         .background(hovering ? .hover : .clear, in: RoundedRectangle(cornerRadius: 6))
         .onHover { hovering = $0 }
     }
