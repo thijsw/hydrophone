@@ -9,6 +9,8 @@ struct HydrophoneApp: App {
     /// Single source of truth for the whole app, owned for the process lifetime.
     @State private var app = AppModel()
 
+    init() { SpaceBar.handOverToMenu() }
+
     var body: some Scene {
         // A single `Window` (not `WindowGroup`): the player is one shared
         // engine/queue, so multiple windows make no sense — and the system
