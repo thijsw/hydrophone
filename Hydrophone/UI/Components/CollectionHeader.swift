@@ -90,12 +90,12 @@ struct PlayShuffleButtons: View {
 
     var body: some View {
         Group {
-            Button(isPlaying ? "Pause" : "Play") {
+            Button(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill") {
                 if isPlaying { player.togglePlayPause() } else { player.play(tracks: tracks) }
             }
             .buttonStyle(PillButtonStyle(kind: isPlaying ? .playing : .filled))
 
-            Button("Shuffle") { player.play(tracks: tracks.shuffled()) }
+            Button("Shuffle", systemImage: "shuffle") { player.play(tracks: tracks.shuffled()) }
                 .buttonStyle(PillButtonStyle())
         }
         .disabled(tracks.isEmpty)
