@@ -22,8 +22,6 @@ final class PlayerModel {
     var position: TimeInterval = 0
     var duration: TimeInterval = 0
     private(set) var lastError: String?
-    /// Known once the engine has opened a device.
-    private(set) var outputDeviceName: String?
 
     var repeatMode: RepeatMode = .off {
         didSet { syncSuccessor() }
@@ -42,14 +40,32 @@ final class PlayerModel {
     /// like the engine does.
     @ObservationIgnored private(set) var handoffs = HandoffLedger()
     var volume: Double = 1.0 {
-        didSet { forward { [volume] in await $0.setVolume(volume) } }
+        didSet {
+            if volume > 0 { mutedVolume = nil }
+            forward { [volume] in await $0.setVolume(volume) }
+        }
+    }
+    /// What to go back to after `toggleMute()`.
+    @ObservationIgnored private var mutedVolume: Double?
+
+    /// Silence, or back to the volume before it. Where that isn't known (the
+    /// slider was dragged to zero), a modest one: full volume would startle.
+    func toggleMute() {
+        if volume > 0 {
+            let before = volume
+            volume = 0
+            mutedVolume = before
+        } else {
+            volume = mutedVolume ?? 0.3
+        }
     }
 
     /// Playing as far as the user is concerned: audio is on, or on its way.
     var isPlaying: Bool { state == .playing || state == .buffering }
 
-    /// Whether the queue panel has anything to show (gates its toggles).
-    var hasNowPlayingContent: Bool { currentTrack != nil || !upNext.isEmpty }
+    /// Whether there is a queue at all: without one, its panel and the player bar
+    /// are hidden. A queue always has a current track.
+    var hasNowPlayingContent: Bool { currentTrack != nil }
 
     /// Upcoming tracks after the current one (the visible "Up Next").
     var upNext: ArraySlice<Song> {
@@ -94,15 +110,16 @@ final class PlayerModel {
         wireRemoteCommands()
     }
 
-    /// Adopt a previously saved queue without starting playback: the queue,
-    /// current track and playhead reappear paused, exactly as left. No-op
-    /// once anything is queued or playing (a restore never interrupts).
-    func restoreQueue(_ tracks: [Song], currentIndex index: Int, position restored: TimeInterval) {
+    /// Fill an empty queue without starting playback: songs queued by hand, or
+    /// the saved queue, which reappears paused, exactly as left. No-op once
+    /// anything is queued or playing (a restore never interrupts).
+    func cue(_ tracks: [Song], at index: Int = 0, position restored: TimeInterval = 0) {
         guard queue.isEmpty, state == .stopped, tracks.indices.contains(index) else { return }
         queue = tracks
         unshuffledOrder = tracks
         currentIndex = index
         currentTrack = tracks[index]
+        submittedScrobble = false
         duration = TimeInterval(tracks[index].duration ?? 0)
         position = max(0, min(restored, duration))
         resumePosition = position
@@ -140,15 +157,12 @@ final class PlayerModel {
     }
 
     func playNext(_ tracks: [Song]) {
-        guard let index = currentIndex else {
-            queue.append(contentsOf: tracks)
-            unshuffledOrder = queue
-            return
-        }
+        guard let index = currentIndex else { return cue(tracks) }
         insertInQueue(tracks, at: index + 1)
     }
 
     func enqueue(_ tracks: [Song]) {
+        guard currentIndex != nil else { return cue(tracks) }
         unshuffledOrder.append(contentsOf: tracks)
         queue.append(contentsOf: tracks)
         syncSuccessor()
@@ -440,8 +454,6 @@ extension PlayerModel {
             gaplessAdvance(to: token)
         case let .wantNext(token):
             provideNext(after: token)
-        case let .outputChanged(name):
-            outputDeviceName = name
         case .ended:
             state = .stopped
             publishNowPlaying()

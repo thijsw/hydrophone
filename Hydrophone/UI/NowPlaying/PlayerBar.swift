@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The player under every page: what's on, the transport, and where it goes.
+/// The player under every page, while there is something in the queue: what's on,
+/// the transport, and where it goes.
 struct PlayerBar: View {
     @Binding var showQueue: Bool
 
@@ -57,39 +58,76 @@ private struct CurrentTrackLabel: View {
                     Task { await library.toggleStarred(song) }
                 }
             }
-        } else {
-            Text("Nothing playing").font(.geist(13)).foregroundStyle(.ink3)
         }
     }
 }
 
 private struct PlayerBarOutput: View {
     @Binding var showQueue: Bool
+
+    var body: some View {
+        HStack(spacing: 16) {
+            // In line with the rows of the transport: buttons above, slider below.
+            VStack(alignment: .leading, spacing: 4) {
+                OutputMenu().frame(height: 32)
+                VolumeControl()
+            }
+            .frame(maxWidth: 184, alignment: .leading)
+            Button { showQueue.toggle() } label: { Label("Queue", systemImage: "list.bullet") }
+                .buttonStyle(IconButtonStyle(isOn: showQueue))
+                .help(showQueue ? "Hide Queue" : "Show Queue")
+        }
+    }
+}
+
+/// The output device, and a menu to choose another.
+private struct OutputMenu: View {
+    @Environment(OutputModel.self) private var output
+
+    private var name: String { output.current?.name ?? "No Output" }
+
+    var body: some View {
+        Menu {
+            OutputDevicePicker(title: "Play Hydrophone On").pickerStyle(.inline)
+            Divider()
+            SettingsLink { Text("Settings…") }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: output.current?.symbol ?? "hifispeaker")
+                    .font(.system(size: 12)).frame(width: 18)
+                Text(name).lineLimit(1)
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
+            }
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(QuietButtonStyle())
+        // The symbol lines up with the volume's, the highlight goes around it.
+        .padding(.leading, -QuietButtonStyle.inset)
+        .help("Playing on \(name)")
+        .accessibilityLabel("Output device")
+        .accessibilityValue(name)
+    }
+}
+
+private struct VolumeControl: View {
     @Environment(PlayerModel.self) private var player
 
     var body: some View {
         @Bindable var player = player
-        HStack(spacing: 8) {
-            if player.currentTrack != nil, let device = player.outputDeviceName {
-                // All of the name or none of it: a stub says nothing.
-                ViewThatFits(in: .horizontal) {
-                    Text(device)
-                        .font(.geistMono(11)).foregroundStyle(.ink3)
-                        .lineLimit(1)
-                        .help("Playing on \(device)")
-                    Color.clear.frame(width: 0, height: 1)
-                }
+        let isMuted = player.volume == 0
+        HStack(spacing: 6) {
+            Button { player.toggleMute() } label: {
+                Image(systemName: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                    .font(.system(size: 12)).foregroundStyle(.ink2)
+                    .frame(width: 18, height: 16)
+                    .contentShape(Rectangle())
             }
-            Button { showQueue.toggle() } label: { Label("Queue", systemImage: "list.bullet") }
-                .buttonStyle(IconButtonStyle(isOn: showQueue && player.hasNowPlayingContent))
-                .disabled(!player.hasNowPlayingContent)
-                .help(showQueue ? "Hide Queue" : "Show Queue")
-            Image(systemName: player.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                .font(.system(size: 12)).foregroundStyle(.ink2)
-                .frame(width: 18)
-                .accessibilityHidden(true)
-            SlimSlider(value: $player.volume)
-                .frame(width: 84)
+            .buttonStyle(.plain)
+            .help(isMuted ? "Unmute" : "Mute")
+            .accessibilityLabel(isMuted ? "Unmute" : "Mute")
+            // Quieter than the scrubber, which says something about the song.
+            SlimSlider(value: $player.volume, fill: .ink2, activeFill: .ink)
                 .accessibilityLabel("Volume")
         }
     }

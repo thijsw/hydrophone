@@ -79,12 +79,7 @@ private struct AccountSettingsView: View {
 
 private struct PlaybackSettingsView: View {
     @Environment(ConnectionModel.self) private var connection
-    @Environment(AppModel.self) private var app
-    @State private var devices: [AudioDevice] = []
-    @AppStorage("outputDeviceUID") private var outputDeviceUID = ""
-    /// Remembered name of the chosen device, so it can be shown while the
-    /// device is disconnected (the UID alone is unreadable).
-    @AppStorage("outputDeviceName") private var outputDeviceName = ""
+    @Environment(OutputModel.self) private var output
     /// Bit-perfect-style rate matching (PlaybackService reads the same key,
     /// defaulting to on).
     @AppStorage("matchDeviceSampleRate") private var matchSampleRate = true
@@ -93,39 +88,12 @@ private struct PlaybackSettingsView: View {
     /// Volume normalization (PlayerModel+ReplayGain reads the same key).
     @AppStorage("replayGainMode") private var replayGainMode = ReplayGainMode.off.rawValue
 
-    /// The chosen device is currently absent (e.g. Bluetooth disconnected).
-    /// Audio falls back to the system default; the choice sticks so it re-pins
-    /// when the device returns.
-    private var selectionDisconnected: Bool {
-        !outputDeviceUID.isEmpty && !devices.contains { $0.uid == outputDeviceUID }
-    }
-
     var body: some View {
         @Bindable var connection = connection
         Form {
             Section("Output") {
-                Picker("Output device", selection: $outputDeviceUID) {
-                    Text("System Default").tag("")
-                    ForEach(devices.filter { !$0.isAirPlay }) { device in
-                        Text(device.name).tag(device.uid)
-                    }
-                    // AirPlay routes appear once the system is connected to
-                    // them — Control Center owns discovery/connection, so an
-                    // unconnected receiver has no audio device to list.
-                    ForEach(devices.filter(\.isAirPlay)) { device in
-                        Label(device.name, systemImage: "airplay.audio").tag(device.uid)
-                    }
-                    if selectionDisconnected {
-                        Text("\(outputDeviceName.isEmpty ? "Selected device" : outputDeviceName) (disconnected)")
-                            .tag(outputDeviceUID)
-                    }
-                }
-                .onChange(of: outputDeviceUID) {
-                    let uid = outputDeviceUID.isEmpty ? nil : outputDeviceUID
-                    outputDeviceName = devices.first { $0.uid == outputDeviceUID }?.name ?? outputDeviceName
-                    Task { await app.playback.setOutputDevice(uid: uid) }
-                }
-                if selectionDisconnected {
+                OutputDevicePicker()
+                if output.missingName != nil {
                     Text("Playing through the system default until it reconnects.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
@@ -167,17 +135,5 @@ private struct PlaybackSettingsView: View {
         }
         .formStyle(.grouped)
         .fixedSize(horizontal: false, vertical: true)
-        // Enumerate now, then re-enumerate on every device-list change so the
-        // picker tracks connects/disconnects live while the pane is open.
-        .task {
-            devices = AudioOutputDevices.all()
-            let changes = AsyncStream<Void> { continuation in
-                let observer = AudioDeviceListObserver { continuation.yield(()) }
-                continuation.onTermination = { _ in _ = observer }
-            }
-            for await _ in changes {
-                devices = AudioOutputDevices.all()
-            }
-        }
     }
 }

@@ -162,7 +162,7 @@ actor PlaybackService {
     /// Watches the system device list: `AVAudioEngineConfigurationChange` does
     /// NOT fire when a *pinned* device vanishes (the output unit just goes
     /// dead), so device arrivals/departures need their own listener.
-    private var deviceListObserver: AudioDeviceListObserver?
+    private var deviceListObserver: AudioSystemObserver?
 
     init(client: SubsonicClient) {
         self.client = client
@@ -187,7 +187,7 @@ actor PlaybackService {
     /// first connects — before that there's nothing to re-route.
     private func startObservingDevices() {
         guard deviceListObserver == nil else { return }
-        deviceListObserver = AudioDeviceListObserver { [weak self] in
+        deviceListObserver = AudioSystemObserver { [weak self] in
             Task { await self?.handleDevicesChanged() }
         }
     }
@@ -568,7 +568,6 @@ extension PlaybackService {
             Self.log.error("set output device failed: \(status)")
         } else {
             appliedDeviceID = dev
-            emit(.outputChanged(name: AudioOutputDevices.name(of: dev)))
             matchDeviceRateIfEnabled()
         }
     }

@@ -7,21 +7,26 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
     let id: AudioDeviceID
     let uid: String
     let name: String
-    /// Core Audio transport-type AirPlay. Note: an AirPlay receiver only
+    /// From Core Audio's transport type. Note: an AirPlay receiver only
     /// exists as a Core Audio device while the system is connected to it
     /// (first connection happens via Control Center — there is no public
     /// sender API); once present, it's pickable and routable like any other.
-    let isAirPlay: Bool
+    let kind: Kind
+
+    enum Kind: Sendable { case builtIn, airPlay, bluetooth, display, other }
 }
 
-/// Fires `onChange` whenever the system's audio device list changes (device
-/// connected / disconnected). Callback arrives on a private queue.
-final class AudioDeviceListObserver: @unchecked Sendable {
+/// Fires `onChange` whenever a property of the audio system changes: by default
+/// the device list (device connected / disconnected). Callback arrives on a
+/// private queue.
+final class AudioSystemObserver: @unchecked Sendable {
     private let queue = DispatchQueue(label: "app.hydrophone.audio-devices")
     private let block: AudioObjectPropertyListenerBlock
-    private var address = AudioOutputDevices.address(kAudioHardwarePropertyDevices)
+    private var address: AudioObjectPropertyAddress
 
-    init(onChange: @escaping @Sendable () -> Void) {
+    init(_ property: AudioObjectPropertySelector = kAudioHardwarePropertyDevices,
+         onChange: @escaping @Sendable () -> Void) {
+        address = AudioOutputDevices.address(property)
         block = { _, _ in onChange() }
         AudioObjectAddPropertyListenerBlock(
             AudioObjectID(kAudioObjectSystemObject), &address, queue, block)
@@ -113,11 +118,20 @@ enum AudioOutputDevices {
     private static func device(for id: AudioDeviceID) -> AudioDevice? {
         guard let name = name(of: id),
               let uid = string(id, kAudioDevicePropertyDeviceUID) else { return nil }
-        return AudioDevice(id: id, uid: uid, name: name,
-                           isAirPlay: transportType(id) == kAudioDeviceTransportTypeAirPlay)
+        return AudioDevice(id: id, uid: uid, name: name, kind: kind(of: id))
     }
 
-    static func name(of id: AudioDeviceID) -> String? { string(id, kAudioObjectPropertyName) }
+    private static func kind(of id: AudioDeviceID) -> AudioDevice.Kind {
+        switch transportType(id) {
+        case kAudioDeviceTransportTypeBuiltIn: .builtIn
+        case kAudioDeviceTransportTypeAirPlay: .airPlay
+        case kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE: .bluetooth
+        case kAudioDeviceTransportTypeHDMI, kAudioDeviceTransportTypeDisplayPort: .display
+        default: .other
+        }
+    }
+
+    private static func name(of id: AudioDeviceID) -> String? { string(id, kAudioObjectPropertyName) }
 
     /// The device's transport (built-in / USB / AirPlay / …).
     static func transportType(_ id: AudioDeviceID) -> UInt32 {

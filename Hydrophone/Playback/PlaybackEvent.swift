@@ -10,8 +10,6 @@ enum PlaybackEvent: Sendable {
     /// The service finished decoding the track handed over with this token and
     /// is ready to pre-buffer its successor. `PlayerModel` replies with `enqueueNext`/`enqueueNoMore`.
     case wantNext(after: Int)
-    /// Audio now goes to this output device.
-    case outputChanged(name: String?)
     /// The final track finished with no successor.
     case ended
     /// Something to tell the user. Says nothing about the transport: buffered

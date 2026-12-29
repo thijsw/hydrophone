@@ -195,18 +195,41 @@ struct PillMenuLabel: View {
 /// Borderless symbol with a soft highlight on hover.
 struct IconButtonStyle: ButtonStyle {
     var isOn = false
-    @Environment(\.isEnabled) private var isEnabled
-    @State private var hovering = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .labelStyle(.iconOnly)
             .font(.system(size: 13))
-            .foregroundStyle(isOn || hovering ? .ink : .ink2)
             .frame(width: 28, height: 28)
+            .modifier(SoftHighlight(isOn: isOn, isPressed: configuration.isPressed))
+    }
+}
+
+/// The same for a button with a name.
+struct QuietButtonStyle: ButtonStyle {
+    static let inset: CGFloat = 8
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.geist(12))
+            .padding(.horizontal, Self.inset)
+            .frame(height: 28)
+            .modifier(SoftHighlight(isPressed: configuration.isPressed))
+    }
+}
+
+private struct SoftHighlight: ViewModifier {
+    var isOn = false
+    let isPressed: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(isOn || hovering ? .ink : .ink2)
             .background(hovering || isOn ? .well : .clear, in: RoundedRectangle(cornerRadius: 6))
             .contentShape(RoundedRectangle(cornerRadius: 6))
-            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.35)
+            .opacity(isEnabled ? (isPressed ? 0.7 : 1) : 0.35)
             .onHover { hovering = $0 && isEnabled }
     }
 }

@@ -50,6 +50,22 @@ struct PlayerQueueTests {
         #expect(player.queue.map(\.id) == ["1", "9", "2"])
     }
 
+    /// Whatever is queued has a current song, or the player bar stays hidden.
+    @Test func queueingIntoAnEmptyQueueWaitsForPlay() {
+        for queueUp in [PlayerModel.enqueue, PlayerModel.playNext] {
+            let player = PlayerModel()
+            queueUp(player)(songs(["1", "2"]))
+            #expect(player.currentTrack?.id == "1")
+            #expect(player.upNext.map(\.id) == ["2"])
+            #expect(!player.isPlaying)
+            player.togglePlayPause()
+            #expect(player.isPlaying)
+            player.removeFromQueue(at: 1)
+            player.removeFromQueue(at: 0)
+            #expect(!player.hasNowPlayingContent)
+        }
+    }
+
     /// The manual-start and gapless-advance paths share one `becomeCurrent`
     /// transition — arriving at the same track either way must leave
     /// identical current-track state.
@@ -103,7 +119,7 @@ struct PlayerQueueTests {
     /// used to leak into the next track played.
     @Test func resumePointFollowsSeekAndTrack() {
         let player = PlayerModel()
-        player.restoreQueue(songs(["a", "b"]), currentIndex: 0, position: 42)
+        player.cue(songs(["a", "b"]), at: 0, position: 42)
         player.seek(to: 10)
         #expect(player.resumePosition == 10)
         player.next()
