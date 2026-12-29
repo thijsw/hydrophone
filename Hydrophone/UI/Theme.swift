@@ -128,14 +128,16 @@ struct PageTitle: View {
 struct Badge: View {
     let text: String
     var isHiRes = false
+    /// To go beside a song's title.
+    var isSmall = false
 
     var body: some View {
         Text(text)
-            .font(.geistMono(10, .medium)).kerning(0.6)
+            .font(.geistMono(isSmall ? 9 : 10, .medium)).kerning(isSmall ? 0.4 : 0.6)
             .foregroundStyle(isHiRes ? .hiRes : .ink2)
-            .padding(.horizontal, 6)
-            .frame(height: 20)
-            .background(isHiRes ? .hiRes.opacity(0.16) : .well, in: RoundedRectangle(cornerRadius: 4))
+            .padding(.horizontal, isSmall ? 4 : 6)
+            .frame(height: isSmall ? 14 : 20)
+            .background(isHiRes ? .hiRes.opacity(0.16) : .well, in: RoundedRectangle(cornerRadius: isSmall ? 3 : 4))
     }
 }
 
