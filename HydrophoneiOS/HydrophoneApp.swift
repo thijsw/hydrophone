@@ -2,34 +2,33 @@ import SwiftUI
 
 @main
 struct HydrophoneApp: App {
-    @State private var app = AppModel()
+    /// CarPlay connects without going through the window, so the session
+    /// belongs to the app rather than to a view.
+    static let session = Session()
+
+    init() {
+        // Titles in the page's typeface; there is no SwiftUI way to set it.
+        let bar = UINavigationBar.appearance()
+        bar.largeTitleTextAttributes = [.font: UIFont.geist(32), .foregroundColor: Palette.ink]
+        bar.titleTextAttributes = [.font: UIFont.geist(17), .foregroundColor: Palette.ink]
+        Task { await Self.session.connection.refresh() }
+    }
 
     var body: some Scene {
         WindowGroup {
-            RootView().environment(app)
+            Group {
+                if Self.session.connection.isSigningIn { SignInView() } else { RootView() }
+            }
+            .environment(Self.session.player)
+            .environment(Self.session.library)
+            .environment(Self.session.connection)
+            .environment(Self.session.mixes)
         }
     }
 }
 
-/// Owns the services and the models, and wires them together.
-@MainActor
-@Observable
-final class AppModel {
-    let player: PlayerModel
-    let library: LibraryModel
-    let connection: ConnectionModel
-
-    init() {
-        let credentials = launchCredentialStore()
-        let client = SubsonicClient(credentials: credentials)
-        connection = ConnectionModel(client: client, credentials: credentials)
-        library = LibraryModel(client: client)
-        player = PlayerModel(playback: PlaybackService(client: client), nowPlaying: NowPlayingCenter())
-        connection.onAccountChange = { [library, player] in
-            player.clearAll()
-            library.reset()
-        }
-        ArtworkCache.shared.clientBox = ClientBox(client)
-        ArtworkCache.shared.setServer(baseURL: credentials.load()?.baseURL)
+private extension UIFont {
+    static func geist(_ size: CGFloat) -> UIFont {
+        UIFont(name: "Geist-Medium", size: size) ?? .systemFont(ofSize: size, weight: .medium)
     }
 }

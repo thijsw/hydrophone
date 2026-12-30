@@ -106,6 +106,7 @@ struct HomeView: View {
 /// played last. Tinted by its cover.
 private struct HomeResumeCard: View {
     @Environment(AppModel.self) private var app
+    @Environment(MixModel.self) private var mixes
     @Environment(LibraryModel.self) private var library
     @Environment(PlayerModel.self) private var player
     @Environment(Navigator.self) private var navigator
@@ -124,8 +125,8 @@ private struct HomeResumeCard: View {
         } else if let album = recent {
             HomeCard(coverArt: album.coverArt, cacheKey: album.artworkKey, cover: album.name,
                      eyebrow: "Jump back in", title: album.name, detail: album.artist ?? "—",
-                     action: "Play", play: { app.play(albums: [album]) }, open: { navigator.openAlbum(album) })
-                .disabled(app.isPreparingMix)
+                     action: "Play", play: { mixes.play(albums: [album]) }, open: { navigator.openAlbum(album) })
+                .disabled(mixes.isPreparing)
         }
     }
 

@@ -46,6 +46,18 @@
 			path = Hydrophone/Services;
 			sourceTree = "<group>";
 		};
+		100000000000000000000E5 /* UI */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = UI;
+			path = Hydrophone/UI/Shared;
+			sourceTree = "<group>";
+		};
+		100000000000000000000E6 /* Fonts */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = Fonts;
+			path = Hydrophone/Resources/Fonts;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFileReference section */
@@ -107,6 +119,8 @@
 				100000000000000000000E2 /* Networking */,
 				100000000000000000000E3 /* Playback */,
 				100000000000000000000E4 /* Services */,
+				100000000000000000000E5 /* UI */,
+				100000000000000000000E6 /* Fonts */,
 			);
 			name = Shared;
 			sourceTree = "<group>";
@@ -173,6 +187,8 @@
 				100000000000000000000E2 /* Networking */,
 				100000000000000000000E3 /* Playback */,
 				100000000000000000000E4 /* Services */,
+				100000000000000000000E5 /* UI */,
+				100000000000000000000E6 /* Fonts */,
 			);
 			name = HydrophoneiOS;
 			productName = HydrophoneiOS;
@@ -419,6 +435,8 @@
 		100000000000000000000CD /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 16;
 				DEVELOPMENT_TEAM = 4HNWJ993V9;
@@ -445,6 +463,8 @@
 		100000000000000000000CE /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 16;
 				DEVELOPMENT_TEAM = 4HNWJ993V9;

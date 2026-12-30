@@ -30,7 +30,7 @@ final class ArtworkCache {
     /// tiers so artwork never mixes across servers.
     private var serverID = "default"
 
-    /// Set by AppModel so the cache can build authenticated cover-art URLs.
+    /// Set by Session so the cache can build authenticated cover-art URLs.
     /// Held strongly: the cache is a process-lifetime singleton and `ClientBox`
     /// only retains the `SubsonicClient` (no cycle). A `weak` ref here would let
     /// the inline `ClientBox(client)` deallocate immediately → no artwork.
@@ -45,7 +45,12 @@ final class ArtworkCache {
     init() {
         cache.countLimit = 400
         // Decoded bitmaps: a full-size hero weighs as much as 20 grid tiles.
+        #if os(macOS)
         cache.totalCostLimit = 128 * 1024 * 1024
+        #else
+        // iOS ends background apps by how much memory they hold.
+        cache.totalCostLimit = 48 * 1024 * 1024
+        #endif
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         diskRoot = base
@@ -258,7 +263,7 @@ final class ArtworkCache {
 }
 
 /// Lets the @MainActor cache hold a reference to the actor-isolated client
-/// without retaining AppModel directly.
+/// without retaining Session directly.
 final class ClientBox {
     let client: SubsonicClient
     init(_ client: SubsonicClient) { self.client = client }

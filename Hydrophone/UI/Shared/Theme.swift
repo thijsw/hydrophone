@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 /// The app's own look, used for content: pages, songs, queue and player. The
@@ -29,33 +28,32 @@ enum Palette {
     /// What went wrong.
     static let danger = dynamic(dark: 0xFF6B6B, light: 0xC42B2B)
 
-    private static func dynamic(dark: Int, light: Int, alpha: CGFloat = 1) -> NSColor {
-        func color(_ hex: Int) -> NSColor {
-            NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
-                    blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
+    private static func dynamic(dark: Int, light: Int, alpha: CGFloat = 1) -> PlatformColor {
+        func color(_ hex: Int) -> PlatformColor {
+            PlatformColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, CGFloat(hex >> 8 & 0xFF) / 255,
+                          CGFloat(hex & 0xFF) / 255, alpha: alpha)
         }
-        let (dark, light) = (color(dark), color(light))
-        return NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light }
+        return .dynamic(dark: color(dark), light: color(light))
     }
 }
 
 extension ShapeStyle where Self == Color {
-    static var page: Color { Color(nsColor: Palette.page) }
-    static var raised: Color { Color(nsColor: Palette.raised) }
-    static var hover: Color { Color(nsColor: Palette.hover) }
-    static var selected: Color { Color(nsColor: Palette.selected) }
+    static var page: Color { Color(platform: Palette.page) }
+    static var raised: Color { Color(platform: Palette.raised) }
+    static var hover: Color { Color(platform: Palette.hover) }
+    static var selected: Color { Color(platform: Palette.selected) }
     /// Slider tracks, badges and lit buttons: `selected`, but on glass, too.
     static var well: Color { .primary.opacity(0.12) }
-    static var hairline: Color { Color(nsColor: Palette.hairline) }
-    static var outline: Color { Color(nsColor: Palette.outline) }
-    static var ink: Color { Color(nsColor: Palette.ink) }
-    static var ink2: Color { Color(nsColor: Palette.ink2) }
-    static var ink3: Color { Color(nsColor: Palette.ink3) }
-    static var inkInverse: Color { Color(nsColor: Palette.inkInverse) }
-    static var pulse: Color { Color(nsColor: Palette.pulse) }
-    static var onPulse: Color { Color(nsColor: Palette.onPulse) }
-    static var hiRes: Color { Color(nsColor: Palette.hiRes) }
-    static var danger: Color { Color(nsColor: Palette.danger) }
+    static var hairline: Color { Color(platform: Palette.hairline) }
+    static var outline: Color { Color(platform: Palette.outline) }
+    static var ink: Color { Color(platform: Palette.ink) }
+    static var ink2: Color { Color(platform: Palette.ink2) }
+    static var ink3: Color { Color(platform: Palette.ink3) }
+    static var inkInverse: Color { Color(platform: Palette.inkInverse) }
+    static var pulse: Color { Color(platform: Palette.pulse) }
+    static var onPulse: Color { Color(platform: Palette.onPulse) }
+    static var hiRes: Color { Color(platform: Palette.hiRes) }
+    static var danger: Color { Color(platform: Palette.danger) }
 }
 
 /// The two weights the design uses, as the bundled fonts' instance names.
@@ -71,6 +69,7 @@ extension Font {
     }
 }
 
+#if os(macOS)
 extension NSFont {
     static func geist(_ size: CGFloat, _ weight: GeistWeight = .regular) -> NSFont {
         NSFont(name: "Geist-\(weight.rawValue)", size: size) ?? .systemFont(ofSize: size)
@@ -80,6 +79,7 @@ extension NSFont {
             ?? .monospacedSystemFont(ofSize: size, weight: .regular)
     }
 }
+#endif
 
 // MARK: - Small shared parts
 
@@ -143,6 +143,15 @@ struct Badge: View {
 
 /// Capsule button for page actions.
 struct PillButtonStyle: ButtonStyle {
+    /// Fingers need more room than a pointer.
+    #if os(macOS)
+    private static let (height, wideHeight) = (28.0, 36.0)
+    private static let fontSize = 13.0
+    #else
+    private static let (height, wideHeight) = (44.0, 44.0)
+    private static let fontSize = 15.0
+    #endif
+
     enum Kind { case filled, outlined, playing }
     var kind: Kind = .outlined
     /// As tall as a text field and as wide as there is room.
@@ -151,11 +160,11 @@ struct PillButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.geist(13, .medium))
+            .font(.geist(Self.fontSize, .medium))
             .foregroundStyle(foreground)
             .padding(.horizontal, 14)
             .frame(maxWidth: isWide ? .infinity : nil)
-            .frame(height: isWide ? 36 : 28)
+            .frame(height: isWide ? Self.wideHeight : Self.height)
             .background(background, in: Capsule())
             .overlay { if kind == .outlined { Capsule().strokeBorder(.outline) } }
             .contentShape(Capsule())

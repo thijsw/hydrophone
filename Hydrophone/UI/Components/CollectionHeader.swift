@@ -41,12 +41,7 @@ struct CollectionHeader<Details: View, Actions: View>: View {
                 .font(.geist(14))
                 .foregroundStyle(.ink2)
                 .lineLimit(1)
-                HStack(spacing: 6) {
-                    if let format = shared(\.qualityLabel) { Badge(text: format) }
-                    if let resolution = shared(\.resolutionLabel) {
-                        Badge(text: resolution, isHiRes: tracks.contains(where: \.isHiRes))
-                    }
-                }
+                QualityBadges(tracks: tracks)
                 HStack(spacing: 8) {
                     PlayShuffleButtons(tracks: tracks)
                     actions
@@ -63,52 +58,10 @@ struct CollectionHeader<Details: View, Actions: View>: View {
         if !tracks.isEmpty { Text(trackSummary(tracks)).font(.geistMono(12)) }
     }
 
-    /// A label all tracks have in common (nil for a mix).
-    private func shared(_ label: (Song) -> String?) -> String? {
-        let labels = Set(tracks.map(label))
-        return labels.count == 1 ? labels.first ?? nil : nil
-    }
-
     private func previewCover() {
         Task {
             coverPreview = await ArtworkCache.shared.originalImageFileURL(
                 coverArt: coverArt, cacheKey: cacheKey, displayName: title)
         }
     }
-}
-
-/// Play + Shuffle for a collection (album, playlist). While one of its tracks
-/// is on, Play turns into a lit Pause.
-struct PlayShuffleButtons: View {
-    let tracks: [Song]
-    @Environment(PlayerModel.self) private var player
-
-    private var isPlaying: Bool {
-        guard player.isPlaying, let current = player.currentTrack?.id else { return false }
-        return tracks.contains { $0.id == current }
-    }
-
-    var body: some View {
-        Group {
-            Button(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill") {
-                if isPlaying { player.togglePlayPause() } else { player.play(tracks: tracks) }
-            }
-            .buttonStyle(PillButtonStyle(kind: isPlaying ? .playing : .filled))
-
-            Button("Shuffle", systemImage: "shuffle") { player.play(tracks: tracks.shuffled()) }
-                .buttonStyle(PillButtonStyle())
-        }
-        .disabled(tracks.isEmpty)
-    }
-}
-
-/// "12 songs · 42:17", "1,204 songs · 3 days, 11 hr": what a list holds.
-func trackSummary(_ tracks: [Song]) -> String {
-    let songs = "\(tracks.count.formatted()) song\(tracks.count == 1 ? "" : "s")"
-    let total = tracks.reduce(0) { $0 + ($1.duration ?? 0) }
-    guard total > 0 else { return songs }
-    guard total >= 3600 else { return "\(songs) · \(formatTime(total))" }
-    let time = Duration.seconds(total)
-        .formatted(.units(allowed: [.days, .hours, .minutes], width: .abbreviated, maximumUnitCount: 2))
-    return "\(songs) · \(time)"
 }

@@ -3,7 +3,7 @@ import SwiftUI
 /// Artists as a list with the selected one's page beside it. Which one that is
 /// belongs to the `Navigator`, so back and forward know it.
 struct ArtistsView: View {
-    @Environment(AppModel.self) private var app
+    @Environment(MixModel.self) private var mixes
     @Environment(LibraryModel.self) private var library
     @Environment(Navigator.self) private var navigator
     /// Too narrow for names beside the page: portraits only.
@@ -60,8 +60,8 @@ struct ArtistsView: View {
                                 .fill(artist.id == selected?.id ? .selected : .clear)
                                 .padding(.horizontal, 8))
                         .contextMenu {
-                            Button("Start Artist Radio") { app.startRadio(from: artist) }
-                                .disabled(app.isPreparingMix)
+                            Button("Start Artist Radio") { mixes.startRadio(from: artist) }
+                                .disabled(mixes.isPreparing)
                         }
                 }
             }
@@ -97,7 +97,7 @@ struct ArtistsView: View {
 /// and similar artists.
 struct ArtistDetailView: View {
     let artist: Artist
-    @Environment(AppModel.self) private var app
+    @Environment(MixModel.self) private var mixes
     @Environment(LibraryModel.self) private var library
     @State private var albumsState: LibraryModel.Load<[Album]> = .loading
     /// Bumped to load again.
@@ -208,16 +208,16 @@ struct ArtistDetailView: View {
             PageTitle(artist.name)
             if !albums.isEmpty { Text(albumSummary).font(.geistMono(12)).foregroundStyle(.ink2) }
             HStack(spacing: 8) {
-                Button("Play", systemImage: "play.fill") { app.play(albums: albums) }
+                Button("Play", systemImage: "play.fill") { mixes.play(albums: albums) }
                     .buttonStyle(PillButtonStyle(kind: .filled))
                     .disabled(albums.isEmpty)
-                Button("Shuffle", systemImage: "shuffle") { app.play(albums: albums, shuffled: true) }
+                Button("Shuffle", systemImage: "shuffle") { mixes.play(albums: albums, shuffled: true) }
                     .disabled(albums.isEmpty)
-                Button("Radio", systemImage: "dot.radiowaves.left.and.right") { app.startRadio(from: artist) }
+                Button("Radio", systemImage: "dot.radiowaves.left.and.right") { mixes.startRadio(from: artist) }
                     .help("Play a mix of this artist and similar music")
             }
             .buttonStyle(PillButtonStyle())
-            .disabled(app.isPreparingMix)
+            .disabled(mixes.isPreparing)
         }
     }
 

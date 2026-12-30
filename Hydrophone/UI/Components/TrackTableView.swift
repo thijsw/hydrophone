@@ -29,7 +29,7 @@ struct TrackTableView: View {
     /// Show every row at once, for a table inside a scrolling page.
     var fitsContent = false
 
-    @Environment(AppModel.self) private var app
+    @Environment(MixModel.self) private var mixes
     @Environment(LibraryModel.self) private var library
     @Environment(PlayerModel.self) private var player
     @Environment(Navigator.self) private var navigator
@@ -138,8 +138,8 @@ struct TrackTableView: View {
 
     private func addSingleSongItems(to menu: NSMenu, song: Song) {
         menu.addItem(.separator())
-        menu.addItem(ClosureMenuItem(title: "Start Radio", enabled: !app.isPreparingMix) {
-            app.startRadio(from: song)
+        menu.addItem(ClosureMenuItem(title: "Start Radio", enabled: !mixes.isPreparing) {
+            mixes.startRadio(from: song)
         })
         menu.addItem(ClosureMenuItem(title: "Get Info") { infoSong = song })
         if let albumId = song.albumId {
@@ -184,14 +184,4 @@ struct TrackTableView: View {
     private func toggleStar(_ songIds: [String], star: Bool) {
         Task { await library.setStarred(star, songIds: songIds) }
     }
-}
-
-func formatTime(_ seconds: Int?) -> String {
-    guard let seconds, seconds > 0 else { return "—" }
-    return formatTime(TimeInterval(seconds))
-}
-
-/// A place in a song, so zero is a time like any other.
-func formatTime(_ seconds: TimeInterval) -> String {
-    String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60)
 }

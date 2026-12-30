@@ -26,11 +26,15 @@ swiftlint   # config in .swiftlint.yml; must pass clean
 
 ## iOS app
 
-- Target `HydrophoneiOS` (iOS 17+): `HydrophoneiOS/` plus the `Models`,
-  `Networking`, `Playback` and `Services` folders of `Hydrophone/`, which both
-  apps share. `App/` and `UI/` are Mac only. For now it's a bare playback test.
+- Target `HydrophoneiOS` (iOS 17+): `HydrophoneiOS/` plus what both apps share:
+  the `Models`, `Networking`, `Playback`, `Services`, `UI/Shared` and
+  `Resources/Fonts` folders of `Hydrophone/`. The rest of `UI/` and `App/` are
+  Mac only.
+- `Session` wires the services and models for both apps. CarPlay (planned) can
+  launch the app without a window, so whatever it needs belongs there or in a
+  model, never in a view.
 - Shared code must compile for both: wrap Core Audio devices and AppKit in
-  `#if os(macOS)`, use `PlatformImage` for images.
+  `#if os(macOS)`, use `PlatformTypes.swift` for images and colors.
 - The system picks the output; `AudioSession` claims it and reports calls and
   unplugged headphones.
 

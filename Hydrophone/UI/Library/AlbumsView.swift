@@ -3,7 +3,7 @@ import SwiftUI
 /// Grid of album artwork with infinite-scroll pagination. Selecting an album
 /// opens its track list.
 struct AlbumsView: View {
-    @Environment(AppModel.self) private var app
+    @Environment(MixModel.self) private var mixes
     @Environment(LibraryModel.self) private var library
 
     private static let scrollKey = "albumsScrollID"
@@ -20,14 +20,11 @@ struct AlbumsView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                filterMenu
-                sortMenu
-                    // Genre/year are list *types* server-side, so an active
-                    // filter owns the ordering.
-                    .disabled(library.albumFilter != .none)
+                AlbumFilterMenu()
+                AlbumSortMenu(label: "Sort")
                 Spacer()
-                Button("Shuffle", systemImage: "shuffle") { app.shuffleAlbums() }
-                    .disabled(app.isPreparingMix)
+                Button("Shuffle", systemImage: "shuffle") { mixes.shuffleAlbums() }
+                    .disabled(mixes.isPreparing)
                     .help("Play random albums in full (uses the active filter)")
             }
             .buttonStyle(PillButtonStyle())
@@ -59,81 +56,11 @@ struct AlbumsView: View {
             .scrollPosition(id: scrollBinding, anchor: .top)
         }
         .navigationTitle("Albums")
+        .onChange(of: library.albumFilter) { UserDefaults.standard.removeObject(forKey: Self.scrollKey) }
+        .onChange(of: library.albumSortType) { UserDefaults.standard.removeObject(forKey: Self.scrollKey) }
         .task {
             await library.loadAlbumsIfNeeded()
             await library.loadGenresIfNeeded()   // feeds the filter menu
         }
-    }
-
-    private var filterMenu: some View {
-        Menu {
-            Button("All Albums") {
-                Task { await library.changeAlbumFilter(to: .none) }
-            }
-            Picker("Genre", selection: filterBinding) {
-                ForEach(library.genres) { genre in
-                    Text(genre.value).tag(LibraryModel.AlbumFilter.genre(genre.value))
-                }
-            }
-            .pickerStyle(.menu)
-            Picker("Decade", selection: filterBinding) {
-                ForEach(Array(stride(from: 2020, through: 1950, by: -10)), id: \.self) { decade in
-                    Text(verbatim: "\(decade)s")
-                        .tag(LibraryModel.AlbumFilter.years(from: decade, through: decade + 9))
-                }
-            }
-            .pickerStyle(.menu)
-        } label: {
-            PillMenuLabel(filterLabel)
-        }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .buttonStyle(PillButtonStyle(kind: library.albumFilter == .none ? .outlined : .filled))
-        .fixedSize()
-        .help("Filter Albums")
-    }
-
-    private var filterBinding: Binding<LibraryModel.AlbumFilter> {
-        Binding(
-            get: { library.albumFilter },
-            set: { filter in
-                UserDefaults.standard.removeObject(forKey: Self.scrollKey)
-                Task { await library.changeAlbumFilter(to: filter) }
-            }
-        )
-    }
-
-    private var filterLabel: String {
-        switch library.albumFilter {
-        case .none: return "Filter"
-        case let .genre(name): return name
-        case let .years(from, _): return "\(from)s"
-        }
-    }
-
-    private var sortMenu: some View {
-        Menu {
-            Picker("Sort By", selection: Binding(
-                get: { library.albumSortType },
-                set: { type in
-                    UserDefaults.standard.removeObject(forKey: Self.scrollKey)
-                    Task { await library.changeAlbumSort(to: type) }
-                }
-            )) {
-                Text("Recently Added").tag("newest")
-                Text("Recently Played").tag("recent")
-                Text("Most Played").tag("frequent")
-                Text("Title").tag("alphabeticalByName")
-                Text("Artist").tag("alphabeticalByArtist")
-            }
-            .pickerStyle(.inline)
-            .labelsHidden()
-        } label: {
-            PillMenuLabel("Sort")
-        }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Sort Albums")
     }
 }

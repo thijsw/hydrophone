@@ -15,7 +15,7 @@ struct ArtworkView: View {
     /// With a title, a missing cover becomes a `GlyphCover` instead.
     var title: String?
 
-    @State private var image: NSImage?
+    @State private var image: PlatformImage?
     /// The lookup finished without a cover (as opposed to still loading).
     @State private var isMissing = false
 
@@ -36,13 +36,18 @@ struct ArtworkView: View {
     /// 160px quantum so live resizes (the geometry-sized hero) reuse a handful
     /// of cache entries instead of fetching one variant per pixel.
     private var fetchPixels: Int {
-        max(Int((size * 2 / 160).rounded(.up)) * 160, 160)
+        #if os(macOS)
+        let scale = 2.0
+        #else
+        let scale = 3.0
+        #endif
+        return max(Int((size * scale / 160).rounded(.up)) * 160, 160)
     }
 
     var body: some View {
         ZStack {
             if let image {
-                Image(nsImage: image)
+                Image(platform: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
             } else if let title {

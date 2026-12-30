@@ -22,6 +22,7 @@ struct HydrophoneApp: App {
                 .environment(app.player)
                 .environment(app.library)
                 .environment(app.connection)
+                .environment(app.mixes)
                 .environment(app.navigator)
                 .environment(app.output)
         }
