@@ -25,3 +25,20 @@ struct AlbumTile: View {
         .buttonStyle(.plain)
     }
 }
+
+/// An artist's round portrait with the name beneath; opens the artist.
+struct ArtistTile: View {
+    let artist: Artist
+
+    var body: some View {
+        NavigationLink(value: artist) {
+            VStack(spacing: 8) {
+                ArtworkView(coverArt: artist.coverArt, size: 104, cornerRadius: 52, title: artist.name)
+                Text(artist.name).font(.geist(14, .medium)).foregroundStyle(.ink).lineLimit(1)
+            }
+            .frame(width: 104)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+}

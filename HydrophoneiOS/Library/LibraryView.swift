@@ -6,43 +6,33 @@ struct LibraryView: View {
     @State private var isAddingPlaylist = false
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(LibrarySection.allCases, id: \.self) { section in
-                        NavigationLink(value: section) { row(section) }
-                        Rectangle().fill(.hairline).frame(height: 1)
-                    }
-                    HStack {
-                        SectionTitle("Playlists")
-                        Spacer()
-                        Button("New Playlist", systemImage: "plus") { isAddingPlaylist = true }
-                            .labelStyle(.iconOnly)
-                            .font(.system(size: 20))
-                            .foregroundStyle(.tint)
-                            .frame(width: 44, height: 44, alignment: .trailing)
-                            .contentShape(.rect)
-                    }
-                    .padding(.top, 28)
-                    ForEach(library.playlists) { playlist in
-                        NavigationLink(value: playlist) { row(playlist) }
-                    }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(LibrarySection.allCases, id: \.self) { section in
+                    NavigationLink(value: section) { row(section) }
+                    Rectangle().fill(.hairline).frame(height: 1)
                 }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 16).padding(.bottom, 24)
-            }
-            .background(.page)
-            .navigationTitle("Library")
-            .navigationDestination(for: LibrarySection.self) { section in
-                switch section {
-                case .albums: AlbumsView()
-                case .artists, .songs, .starred: UnbuiltView(title: section.title)
+                HStack {
+                    SectionTitle("Playlists")
+                    Spacer()
+                    Button("New Playlist", systemImage: "plus") { isAddingPlaylist = true }
+                        .labelStyle(.iconOnly)
+                        .font(.system(size: 20))
+                        .foregroundStyle(.tint)
+                        .frame(width: 44, height: 44, alignment: .trailing)
+                        .contentShape(.rect)
+                }
+                .padding(.top, 28)
+                ForEach(library.playlists) { playlist in
+                    NavigationLink(value: playlist) { row(playlist) }
                 }
             }
-            .navigationDestination(for: Album.self) { AlbumView(album: $0) }
-            .navigationDestination(for: Playlist.self) { UnbuiltView(title: $0.name) }
-            .refreshable { await library.reloadPlaylists() }
+            .buttonStyle(.plain)
+            .pageMargins().padding(.bottom, 24)
         }
+        .background(.page)
+        .navigationTitle("Library")
+        .refreshable { await library.reloadPlaylists() }
         .newPlaylistPrompt(isPresented: $isAddingPlaylist)
         .task { await library.loadPlaylistsIfNeeded() }
     }
@@ -74,7 +64,7 @@ struct LibraryView: View {
     }
 }
 
-private enum LibrarySection: CaseIterable {
+enum LibrarySection: CaseIterable {
     case albums, artists, songs, starred
 
     var title: String {

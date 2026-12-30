@@ -14,6 +14,14 @@ func songCount(_ count: Int) -> String {
     "\(count.formatted()) song\(count == 1 ? "" : "s")"
 }
 
+func albumCount(_ count: Int) -> String {
+    "\(count.formatted()) album\(count == 1 ? "" : "s")"
+}
+
+func playCount(_ count: Int) -> String {
+    "\(count.formatted()) play\(count == 1 ? "" : "s")"
+}
+
 /// "12 songs · 42:17", "1,204 songs · 3 days, 11 hr": what a list holds.
 func trackSummary(_ tracks: [Song]) -> String {
     let songs = songCount(tracks.count)

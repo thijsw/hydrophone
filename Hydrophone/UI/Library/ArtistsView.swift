@@ -223,7 +223,7 @@ struct ArtistDetailView: View {
 
     private var albumSummary: String {
         let songs = albums.reduce(0) { $0 + ($1.songCount ?? 0) }
-        return "\(albums.count) album\(albums.count == 1 ? "" : "s") · \(songs) song\(songs == 1 ? "" : "s")"
+        return "\(albumCount(albums.count)) · \(songCount(songs))"
     }
 
     @ViewBuilder private var bio: some View {

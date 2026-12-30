@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// A thin slider for the scrubber and the volume; its thumb appears on hover.
+/// A thin slider for the scrubber and the volume; on the Mac its thumb appears
+/// on hover.
 /// Dragging updates `value`; `onEditingChanged(false)`
 /// fires on release so the scrubber can seek once rather than continuously.
 struct SlimSlider: View {
@@ -17,8 +18,17 @@ struct SlimSlider: View {
     @State private var editing = false
     @State private var hovering = false
 
-    private let trackHeight: CGFloat = 4
-    private let thumbSize: CGFloat = 12
+    #if os(macOS)
+    private let trackHeight = 4.0
+    private let thumbSize = 12.0
+    private let height = 16.0
+    private let hidesThumb = true
+    #else
+    private let trackHeight = 6.0
+    private let thumbSize = 14.0
+    private let height = 32.0
+    private let hidesThumb = false
+    #endif
     private var active: Bool { editing || hovering }
 
     var body: some View {
@@ -37,7 +47,7 @@ struct SlimSlider: View {
                     .frame(width: fraction * width, height: trackHeight)
                 Circle().fill(.ink)
                     .frame(width: thumbSize, height: thumbSize)
-                    .opacity(active ? 1 : 0)
+                    .opacity(active || !hidesThumb ? 1 : 0)
                     .offset(x: thumbX - thumbRadius)
             }
             .frame(maxHeight: .infinity)
@@ -71,6 +81,6 @@ struct SlimSlider: View {
             }
         }
         // Taller than the visible track, so it's easy to grab.
-        .frame(height: 16)
+        .frame(height: height)
     }
 }

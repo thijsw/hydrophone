@@ -36,6 +36,16 @@ struct PlaybackConfigTests {
         #expect(prefs.maxBitRate == 320)
     }
 
+    @Test func mobileDataHasItsOwnQuality() {
+        let store = defaults()
+        let opus = TranscodePrefs(format: "opus", maxBitRate: 128)
+        opus.save(to: store, for: .mobile)
+        #expect(TranscodePrefs.current(store, on: .mobile) == opus)
+        #expect(TranscodePrefs.current(store, on: .regular).format == nil)
+        TranscodePrefs().save(to: store, for: .mobile)
+        #expect(TranscodePrefs.current(store, on: .mobile).format == nil)
+    }
+
     @Test func streamURLIncludesTimeOffsetForSeek() async throws {
         let creds = ServerCredentials(
             baseURL: URL(string: "https://music.example.com")!,

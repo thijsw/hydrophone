@@ -11,6 +11,7 @@ struct HydrophoneApp: App {
         let bar = UINavigationBar.appearance()
         bar.largeTitleTextAttributes = [.font: UIFont.geist(32), .foregroundColor: Palette.ink]
         bar.titleTextAttributes = [.font: UIFont.geist(17), .foregroundColor: Palette.ink]
+        MobileData.startWatching()
         Task { await Self.session.connection.refresh() }
     }
 

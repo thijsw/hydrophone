@@ -5,10 +5,15 @@ struct SongMenu: View {
     let song: Song
     @Binding var isAddingPlaylist: Bool
     @Environment(LibraryModel.self) private var library
+    /// No need to go to its album from there.
+    var isOnAlbum = false
+    /// Neither to queue it: it's the song that's playing.
+    var isPlayer = false
     @Environment(MixModel.self) private var mixes
+    @Environment(Router.self) private var router
 
     var body: some View {
-        QueueMenuItems(songs: [song])
+        if !isPlayer { QueueMenuItems(songs: [song]) }
         Divider()
         let isStarred = library.isStarred(song)
         Button(isStarred ? "Unstar" : "Star", systemImage: isStarred ? "star.slash" : "star") {
@@ -18,6 +23,12 @@ struct SongMenu: View {
         Divider()
         Button("Start Radio", systemImage: "dot.radiowaves.left.and.right") { mixes.startRadio(from: song) }
             .disabled(mixes.isPreparing)
+        if !isOnAlbum, song.albumId != nil {
+            Button("Show Album", systemImage: "square.stack") { router.showAlbum(of: song, in: library) }
+        }
+        if song.artistId != nil {
+            Button("Show Artist", systemImage: "music.mic") { router.showArtist(of: song) }
+        }
     }
 }
 

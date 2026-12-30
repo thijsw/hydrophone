@@ -141,6 +141,19 @@ struct Badge: View {
     }
 }
 
+#if os(iOS)
+/// Icon and title side by side everywhere: a list would line up its icons in a
+/// column of their own.
+private struct TightLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.icon
+            configuration.title
+        }
+    }
+}
+#endif
+
 /// Capsule button for page actions.
 struct PillButtonStyle: ButtonStyle {
     /// Fingers need more room than a pointer.
@@ -160,6 +173,9 @@ struct PillButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            #if os(iOS)
+            .labelStyle(TightLabelStyle())
+            #endif
             .font(.geist(Self.fontSize, .medium))
             .foregroundStyle(foreground)
             .padding(.horizontal, 14)

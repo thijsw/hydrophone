@@ -45,7 +45,7 @@ final class AudioSession: Sendable {
 }
 
 /// Observes for as long as it exists.
-private final class NotificationObserver: @unchecked Sendable {
+final class NotificationObserver: @unchecked Sendable {
     private let token: any NSObjectProtocol
 
     init(_ name: Notification.Name, handler: @escaping @Sendable (Notification) -> Void) {

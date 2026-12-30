@@ -5,6 +5,7 @@ struct AlbumView: View {
     let album: Album
     @Environment(LibraryModel.self) private var library
     @Environment(PlayerModel.self) private var player
+    @Environment(Router.self) private var router
     @Environment(\.colorScheme) private var colorScheme
     @State private var detail: LibraryModel.Load<Album> = .loading
     @State private var otherAlbums: [Album] = []
@@ -31,7 +32,7 @@ struct AlbumView: View {
                 songList
                 if !otherAlbums.isEmpty { moreByArtist }
             }
-            .padding(.horizontal, 16).padding(.bottom, 24)
+            .pageMargins().padding(.bottom, 24)
             .background(alignment: .top) { glow }
         }
         .background(.page)
@@ -80,7 +81,11 @@ struct AlbumView: View {
                 .foregroundStyle(.ink)
                 .accessibilityAddTraits(.isHeader)
                 .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).maxY < 0 } action: { isTitleHidden = $0 }
-            Text(album.artist ?? "—").font(.geist(17, .medium)).foregroundStyle(.ink)
+            Button(album.artist ?? "—") {
+                if let id = album.artistId { router.show(Artist(id: id, name: album.artist ?? "—")) }
+            }
+            .buttonStyle(.plain)
+            .font(.geist(17, .medium)).foregroundStyle(.ink)
             HStack(spacing: 8) {
                 Text(facts).font(.geistMono(13)).foregroundStyle(.ink2)
                 QualityBadges(tracks: songs).fixedSize()
@@ -143,24 +148,15 @@ struct AlbumView: View {
 
     private func songRow(_ index: Int) -> some View {
         let song = songs[index]
-        return SongRow(song: song, artist: song.artist == album.artist ? nil : song.artist) {
-            Text(song.track.map(String.init) ?? "").font(.geistMono(14)).foregroundStyle(.ink3)
-        } play: {
+        return SongRow(song: song, style: .numbered,
+                       subtitle: song.artist == album.artist ? nil : song.artist) {
             player.play(tracks: songs, startAt: index)
         }
     }
 
     private var moreByArtist: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionTitle("More by \(album.artist ?? "this artist")")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 14) {
-                    ForEach(otherAlbums) { other in
-                        AlbumTile(album: other, subtitle: other.year.map(String.init)).frame(width: 140)
-                    }
-                }
-            }
-            .scrollClipDisabled()
+        Shelf(title: "More by \(album.artist ?? "this artist")") {
+            ForEach(otherAlbums) { AlbumTile(album: $0, subtitle: $0.year.map(String.init)).frame(width: 140) }
         }
         .padding(.top, 28)
     }

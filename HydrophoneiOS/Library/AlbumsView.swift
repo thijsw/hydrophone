@@ -34,7 +34,7 @@ struct AlbumsView: View {
                     }
                 }
             }
-            .padding(.horizontal, 16).padding(.vertical, 8)
+            .pageMargins().padding(.vertical, 8)
         }
         .background(.page)
         .navigationTitle("Albums")
