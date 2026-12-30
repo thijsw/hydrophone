@@ -33,3 +33,23 @@ jobs:
           xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
             -destination 'platform=macOS' test \
             CODE_SIGNING_ALLOWED=NO | tail -100
+
+  ios:
+    name: Build for iPhone
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Select newest Xcode
+        run: |
+          XCODE="$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project Hydrophone.xcodeproj -scheme HydrophoneiOS \
+            -destination 'generic/platform=iOS Simulator' build \
+            CODE_SIGNING_ALLOWED=NO | tail -100

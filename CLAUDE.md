@@ -19,7 +19,8 @@ swiftlint   # config in .swiftlint.yml; must pass clean
   picked up automatically (synchronized groups).
 - Tests are hermetic. `LiveDecodeTests` and `LivePlaybackTests` (real engine,
   muted) need a server: set `TEST_RUNNER_HYDROPHONE_HOST/USER/PASS`.
-- CI runs the suite on pushes to `main` and on pull requests.
+- CI runs the suite and builds the iPhone app on pushes to `main` and on pull
+  requests.
 - DEBUG only: `HYDROPHONE_SCREENSHOT_SERVER/USER/PASS` runs the app against
   another server without touching the Keychain; `HYDROPHONE_SCREENSHOT_FRESH=1`
   starts unconfigured.
