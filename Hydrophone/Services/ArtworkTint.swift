@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 
 extension ArtworkCache {
@@ -37,3 +38,4 @@ extension NSImage {
                        blue: sum.blue / sum.weight, alpha: 1)
     }
 }
+#endif

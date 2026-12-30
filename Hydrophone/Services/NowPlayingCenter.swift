@@ -1,6 +1,5 @@
 import Foundation
 import MediaPlayer
-import AppKit
 
 /// Bridges `PlayerModel` to the system Now Playing center and remote command
 /// center: publishes metadata/artwork/elapsed time, and routes media keys /
@@ -107,7 +106,7 @@ final class NowPlayingCenter {
         published = Published(position: position, duration: duration, state: state)
     }
 
-    func updateArtwork(_ image: NSImage?) {
+    func updateArtwork(_ image: PlatformImage?) {
         guard var info = infoCenter.nowPlayingInfo else { return }
         guard let image else {
             // Don't leave the previous track's cover up.

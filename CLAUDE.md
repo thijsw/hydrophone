@@ -24,6 +24,16 @@ swiftlint   # config in .swiftlint.yml; must pass clean
   another server without touching the Keychain; `HYDROPHONE_SCREENSHOT_FRESH=1`
   starts unconfigured.
 
+## iOS app
+
+- Target `HydrophoneiOS` (iOS 17+): `HydrophoneiOS/` plus the `Models`,
+  `Networking`, `Playback` and `Services` folders of `Hydrophone/`, which both
+  apps share. `App/` and `UI/` are Mac only. For now it's a bare playback test.
+- Shared code must compile for both: wrap Core Audio devices and AppKit in
+  `#if os(macOS)`, use `PlatformImage` for images.
+- The system picks the output; `AudioSession` claims it and reports calls and
+  unplugged headphones.
+
 ## House rules
 
 - **Zero third-party dependencies** — Apple frameworks only.

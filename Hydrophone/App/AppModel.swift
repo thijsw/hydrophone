@@ -181,7 +181,7 @@ final class AppModel {
     let nowPlaying: NowPlayingCenter
 
     init() {
-        let credentials = Self.makeCredentialStore()
+        let credentials = launchCredentialStore()
         let client = SubsonicClient(credentials: credentials)
         let playback = PlaybackService(client: client)
         let nowPlaying = NowPlayingCenter()
@@ -230,33 +230,6 @@ final class AppModel {
         ) { [weak player] _ in
             MainActor.assumeIsolated { player?.saveQueueIfNeeded(force: true) }
         }
-    }
-
-    /// Screenshot/dev harness (Debug builds only): when
-    /// `HYDROPHONE_SCREENSHOT_SERVER/_USER/_PASS` are set in the environment,
-    /// credentials live in an ephemeral in-memory store instead of the
-    /// Keychain, so a run against a throwaway server can never disturb the
-    /// real primary-server item.
-    private static func makeCredentialStore() -> CredentialStore {
-        #if DEBUG
-        let env = ProcessInfo.processInfo.environment
-        // The app doubles as the unit tests' host: keep it off the user's real
-        // server (and Keychain), so the suite is hermetic.
-        if env["XCTestConfigurationFilePath"] != nil { return InMemoryCredentialStore() }
-        // Fresh-start variant: empty in-memory store, so a demo recording can
-        // walk the real onboarding/connect flow against a throwaway server.
-        if env["HYDROPHONE_SCREENSHOT_FRESH"] == "1" {
-            return InMemoryCredentialStore()
-        }
-        if let server = env["HYDROPHONE_SCREENSHOT_SERVER"],
-           let url = URL(string: server),
-           let user = env["HYDROPHONE_SCREENSHOT_USER"],
-           let pass = env["HYDROPHONE_SCREENSHOT_PASS"] {
-            return InMemoryCredentialStore(ServerCredentials(
-                baseURL: url, username: user, secret: pass, authMethod: .tokenSalt))
-        }
-        #endif
-        return KeychainCredentialStore()
     }
 
     /// Fetch the server-saved play queue and hand it to the player, restored

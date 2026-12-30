@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import CoreAudio
 
@@ -176,3 +177,4 @@ enum AudioOutputDevices {
         return Array(UnsafeBufferPointer(start: raw, count: count))
     }
 }
+#endif

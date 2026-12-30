@@ -155,6 +155,7 @@ actor PlaybackService {
     private var positionTask: Task<Void, Never>?
     private var activity: (any NSObjectProtocol)?
 
+    #if os(macOS)
     /// Persisted UID of the chosen output device (nil = system default).
     private var outputDeviceUID: String?
     /// Device the output unit is currently pointed at.
@@ -163,14 +164,21 @@ actor PlaybackService {
     /// NOT fire when a *pinned* device vanishes (the output unit just goes
     /// dead), so device arrivals/departures need their own listener.
     private var deviceListObserver: AudioSystemObserver?
+    #else
+    private var session: AudioSession?
+    /// An interruption stopped the music, so its end may bring it back.
+    private var isInterrupted = false
+    #endif
 
     init(client: SubsonicClient) {
         self.client = client
         let (stream, continuation) = AsyncStream.makeStream(of: PlaybackEvent.self)
         self.events = stream
         self.continuation = continuation
+        #if os(macOS)
         let savedUID = UserDefaults.standard.string(forKey: "outputDeviceUID")
         self.outputDeviceUID = (savedUID?.isEmpty == false) ? savedUID : nil
+        #endif
         engine.attach(node)
         // Rebuild on output route changes (default device changed, device
         // unplugged, hardware format changed) so playback follows the new route.
@@ -183,13 +191,21 @@ actor PlaybackService {
         // actor stored properties can't be written from the nonisolated init.
     }
 
-    /// Install the device-list listener (idempotent). Called once the engine
-    /// first connects — before that there's nothing to re-route.
+    /// Install the listener for what else can happen to the output
+    /// (idempotent). Called once the engine first connects — before that
+    /// there's nothing to re-route.
     private func startObservingDevices() {
+        #if os(macOS)
         guard deviceListObserver == nil else { return }
         deviceListObserver = AudioSystemObserver { [weak self] in
             Task { await self?.handleDevicesChanged() }
         }
+        #else
+        guard session == nil else { return }
+        session = AudioSession { [weak self] event in
+            Task { await self?.handle(event) }
+        }
+        #endif
     }
 
 }
@@ -261,6 +277,9 @@ extension PlaybackService {
     }
 
     func pause() {
+        #if os(iOS)
+        isInterrupted = false
+        #endif
         switch transport {
         case .playing:
             lastSample = playedFrames
@@ -532,6 +551,7 @@ extension PlaybackService {
 // MARK: - Output device
 
 extension PlaybackService {
+    #if os(macOS)
     /// Choose the output device by UID (nil = system default). Persists and
     /// applies immediately if the engine is live.
     func setOutputDevice(uid: String?) {
@@ -540,6 +560,7 @@ extension PlaybackService {
         guard engineConnected else { return }
         reapplyRoute(force: true)
     }
+    #endif
 
     /// The one decision point for every route/config change: recover live
     /// playback (a live property swap wedges the graph silently when the new
@@ -555,6 +576,7 @@ extension PlaybackService {
         }
     }
 
+    #if os(macOS)
     /// Point the engine's output unit at the selected device (or the current
     /// system default when none is chosen / the chosen one is gone).
     private func applyOutputDevice() {
@@ -595,6 +617,31 @@ extension PlaybackService {
             Self.log.error("failed to set device sample rate \(best, privacy: .public) Hz")
         }
     }
+    #else
+    /// The system picks the output; the app only has to claim it.
+    private func applyOutputDevice() {
+        do {
+            try AudioSession.activate()
+        } catch {
+            Self.log.error("activating the audio session failed: \(error)")
+        }
+    }
+
+    private func handle(_ event: AudioSession.Event) {
+        switch event {
+        case .interrupted:
+            let wasPlaying = transport == .playing || transport == .preroll(paused: false)
+            pause()
+            isInterrupted = wasPlaying
+        case let .available(resume):
+            guard isInterrupted else { return }
+            isInterrupted = false
+            if resume { self.resume() }
+        case .outputLost:
+            pause()
+        }
+    }
+    #endif
 
     /// Engine I/O config changed (default device switched, hardware format
     /// changed, route rebuilt). The engine stops itself, and the node's clock
@@ -614,6 +661,7 @@ extension PlaybackService {
         reapplyRoute(force: false)
     }
 
+    #if os(macOS)
     /// A device appeared or disappeared. Only Hydrophone's own pinned route is
     /// touched — the system default (and other apps) are never altered. If the
     /// pinned device vanished, recover onto the fallback; if it came back (or
@@ -629,6 +677,7 @@ extension PlaybackService {
         Self.log.info("output route target changed; recovering")
         reapplyRoute(force: true)
     }
+    #endif
 
     /// Rebuild the route and hard-restart the current track at the playhead —
     /// the reliable way out of a render graph wedged by any route/config
@@ -718,6 +767,9 @@ extension PlaybackService {
     private func startEngine() -> Bool {
         guard !engine.isRunning else { return true }
         do {
+            #if os(iOS)
+            try AudioSession.activate()
+            #endif
             try engine.start()
             return true
         } catch {

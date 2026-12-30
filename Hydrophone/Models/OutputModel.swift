@@ -1,3 +1,4 @@
+#if os(macOS)
 import CoreAudio
 import Foundation
 import Observation
@@ -69,3 +70,4 @@ final class OutputModel {
         System(devices: AudioOutputDevices.all(), defaultID: AudioOutputDevices.defaultOutputID())
     }
 }
+#endif
