@@ -17,11 +17,53 @@
 			path = HydrophoneTests;
 			sourceTree = "<group>";
 		};
+		100000000000000000000CF /* HydrophoneiOS */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = HydrophoneiOS;
+			sourceTree = "<group>";
+		};
+		100000000000000000000E1 /* Models */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = Models;
+			path = Hydrophone/Models;
+			sourceTree = "<group>";
+		};
+		100000000000000000000E2 /* Networking */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = Networking;
+			path = Hydrophone/Networking;
+			sourceTree = "<group>";
+		};
+		100000000000000000000E3 /* Playback */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = Playback;
+			path = Hydrophone/Playback;
+			sourceTree = "<group>";
+		};
+		100000000000000000000E4 /* Services */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = Services;
+			path = Hydrophone/Services;
+			sourceTree = "<group>";
+		};
+		100000000000000000000E5 /* UI */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = UI;
+			path = Hydrophone/UI/Shared;
+			sourceTree = "<group>";
+		};
+		100000000000000000000E6 /* Fonts */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = Fonts;
+			path = Hydrophone/Resources/Fonts;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFileReference section */
 		100000000000000000000A4 /* Hydrophone.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Hydrophone.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		100000000000000000000B4 /* HydrophoneTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HydrophoneTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		100000000000000000000C4 /* Hydrophone.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Hydrophone.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -39,6 +81,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		100000000000000000000C7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -46,7 +95,9 @@
 			isa = PBXGroup;
 			children = (
 				100000000000000000000AF /* Hydrophone */,
+				100000000000000000000CF /* HydrophoneiOS */,
 				100000000000000000000BF /* HydrophoneTests */,
+				100000000000000000000E0 /* Shared */,
 				100000000000000000000A3 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -56,8 +107,22 @@
 			children = (
 				100000000000000000000A4 /* Hydrophone.app */,
 				100000000000000000000B4 /* HydrophoneTests.xctest */,
+				100000000000000000000C4 /* Hydrophone.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		100000000000000000000E0 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				100000000000000000000E1 /* Models */,
+				100000000000000000000E2 /* Networking */,
+				100000000000000000000E3 /* Playback */,
+				100000000000000000000E4 /* Services */,
+				100000000000000000000E5 /* UI */,
+				100000000000000000000E6 /* Fonts */,
+			);
+			name = Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -104,6 +169,32 @@
 			productReference = 100000000000000000000B4 /* HydrophoneTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		100000000000000000000C5 /* HydrophoneiOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 100000000000000000000CC /* Build configuration list for PBXNativeTarget "HydrophoneiOS" */;
+			buildPhases = (
+				100000000000000000000C6 /* Sources */,
+				100000000000000000000C7 /* Frameworks */,
+				100000000000000000000C8 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				100000000000000000000CF /* HydrophoneiOS */,
+				100000000000000000000E1 /* Models */,
+				100000000000000000000E2 /* Networking */,
+				100000000000000000000E3 /* Playback */,
+				100000000000000000000E4 /* Services */,
+				100000000000000000000E5 /* UI */,
+				100000000000000000000E6 /* Fonts */,
+			);
+			name = HydrophoneiOS;
+			productName = HydrophoneiOS;
+			productReference = 100000000000000000000C4 /* Hydrophone.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -120,6 +211,9 @@
 					100000000000000000000B5 = {
 						CreatedOnToolsVersion = 26.0;
 						TestTargetID = 100000000000000000000A5;
+					};
+					100000000000000000000C5 = {
+						CreatedOnToolsVersion = 26.3;
 					};
 				};
 			};
@@ -140,6 +234,7 @@
 			targets = (
 				100000000000000000000A5 /* Hydrophone */,
 				100000000000000000000B5 /* HydrophoneTests */,
+				100000000000000000000C5 /* HydrophoneiOS */,
 			);
 		};
 /* End PBXProject section */
@@ -159,6 +254,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		100000000000000000000C8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -170,6 +272,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		100000000000000000000B6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		100000000000000000000C6 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -323,6 +432,62 @@
 			};
 			name = Release;
 		};
+		100000000000000000000CD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 16;
+				DEVELOPMENT_TEAM = 4HNWJ993V9;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Info-iOS.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Hydrophone;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = app.hydrophone;
+				PRODUCT_NAME = Hydrophone;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		100000000000000000000CE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 16;
+				DEVELOPMENT_TEAM = 4HNWJ993V9;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Info-iOS.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Hydrophone;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = app.hydrophone;
+				PRODUCT_NAME = Hydrophone;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -349,6 +514,15 @@
 			buildConfigurations = (
 				100000000000000000000BD /* Debug */,
 				100000000000000000000BE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		100000000000000000000CC /* Build configuration list for PBXNativeTarget "HydrophoneiOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				100000000000000000000CD /* Debug */,
+				100000000000000000000CE /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

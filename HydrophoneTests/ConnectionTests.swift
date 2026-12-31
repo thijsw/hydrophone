@@ -54,6 +54,14 @@ struct ConnectionTests {
         }
     }
 
+    @Test func aWebPageIsNotReportedAsABrokenAnswer() async {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [WebPageStub.self]
+        let client = SubsonicClient(credentials: InMemoryCredentialStore(saved),
+                                    session: URLSession(configuration: configuration))
+        await #expect(throws: SubsonicError.webPage) { try await client.ping() }
+    }
+
     // MARK: - Signing in
 
     /// Nothing listens on this port, so every attempt fails at once.
@@ -88,4 +96,22 @@ struct ConnectionTests {
         connection.signOut()
         #expect(connection.isSigningIn && connection.secret.isEmpty && store.load() == nil)
     }
+}
+
+/// Answers every request with a web page, like a login page in front of the server.
+private final class WebPageStub: URLProtocol {
+    override static func canInit(with _: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let url = request.url,
+              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
+                                             headerFields: ["Content-Type": "text/html; charset=utf-8"])
+        else { return }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data("<!doctype html><title>Sign in</title>".utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
 }

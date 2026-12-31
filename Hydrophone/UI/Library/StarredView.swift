@@ -50,7 +50,6 @@ struct StarredView: View {
     }
 
     private var summary: String {
-        let albums = library.starredAlbums.count
-        return "\(albums) album\(albums == 1 ? "" : "s") · \(trackSummary(library.starredSongs))"
+        "\(albumCount(library.starredAlbums.count)) · \(trackSummary(library.starredSongs))"
     }
 }

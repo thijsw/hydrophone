@@ -63,7 +63,7 @@ enum AppCommand: Hashable {
         case .star: app.player.currentTrack != nil && app.connection.isConnected
         case .showAlbum: app.player.currentTrack?.albumId != nil
         case .toggleQueue: app.player.hasNowPlayingContent
-        case .shuffleLibrary, .shuffleAlbums: app.connection.isConnected && !app.isPreparingMix
+        case .shuffleLibrary, .shuffleAlbums: app.connection.isConnected && !app.mixes.isPreparing
         case .newPlaylist, .updateLibrary: app.connection.isConnected
         case .open: true
         }
@@ -79,8 +79,8 @@ enum AppCommand: Hashable {
             guard let track = app.player.currentTrack else { return }
             Task { await app.library.toggleStarred(track) }
         case .showAlbum: app.showCurrentAlbum()
-        case .shuffleLibrary: app.shuffleLibrary()
-        case .shuffleAlbums: app.shuffleAlbums()
+        case .shuffleLibrary: app.mixes.shuffleLibrary()
+        case .shuffleAlbums: app.mixes.shuffleAlbums()
         case .toggleQueue:
             let defaults = UserDefaults.standard
             defaults.set(!defaults.bool(forKey: Self.queueKey), forKey: Self.queueKey)

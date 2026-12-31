@@ -11,7 +11,7 @@ struct PlayQueueSnapshot: Sendable, Equatable {
 /// Server-side play-queue persistence: the queue, current track and playhead
 /// survive relaunch (restored paused, never auto-playing) and are visible to
 /// other clients for cross-device resume. Saves are best-effort — like
-/// scrobbles, a failure never surfaces. Restore is wired in AppModel.
+/// scrobbles, a failure never surfaces. Restore is wired in Session.
 extension PlayerModel {
     /// Periodic saves (driven by the ~5 Hz position stream) are throttled to
     /// one per interval; structural moments (pause, track change) force.

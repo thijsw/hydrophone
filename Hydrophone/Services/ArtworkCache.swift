@@ -1,5 +1,4 @@
 import SwiftUI
-import AppKit
 import CryptoKit
 import ImageIO
 
@@ -21,8 +20,8 @@ import ImageIO
 final class ArtworkCache {
     static let shared = ArtworkCache()
 
-    private let cache = NSCache<NSString, NSImage>()
-    private var inFlight: [String: Task<NSImage?, Never>] = [:]
+    private let cache = NSCache<NSString, PlatformImage>()
+    private var inFlight: [String: Task<PlatformImage?, Never>] = [:]
     /// Pixel sizes cached per coverArt id (current server), so a different-size
     /// request can show an already-loaded variant instantly.
     private var sizesByID: [String: [Int]] = [:]
@@ -31,7 +30,7 @@ final class ArtworkCache {
     /// tiers so artwork never mixes across servers.
     private var serverID = "default"
 
-    /// Set by AppModel so the cache can build authenticated cover-art URLs.
+    /// Set by Session so the cache can build authenticated cover-art URLs.
     /// Held strongly: the cache is a process-lifetime singleton and `ClientBox`
     /// only retains the `SubsonicClient` (no cycle). A `weak` ref here would let
     /// the inline `ClientBox(client)` deallocate immediately → no artwork.
@@ -46,7 +45,12 @@ final class ArtworkCache {
     init() {
         cache.countLimit = 400
         // Decoded bitmaps: a full-size hero weighs as much as 20 grid tiles.
+        #if os(macOS)
         cache.totalCostLimit = 128 * 1024 * 1024
+        #else
+        // iOS ends background apps by how much memory they hold.
+        cache.totalCostLimit = 48 * 1024 * 1024
+        #endif
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         diskRoot = base
@@ -70,7 +74,7 @@ final class ArtworkCache {
     /// `cacheKey` is the cache identity (defaults to the coverArt id); `id`
     /// only feeds the fetch URL. Passing the same key for different coverArt
     /// ids (all songs of one album) makes them share entries and downloads.
-    func image(coverArt id: String?, cacheKey: String? = nil, size: Int) async -> NSImage? {
+    func image(coverArt id: String?, cacheKey: String? = nil, size: Int) async -> PlatformImage? {
         guard let id, !id.isEmpty, let clientBox else { return nil }
         let identity = cacheKey ?? id
         let key = "\(serverID)|\(identity)@\(size)"
@@ -79,7 +83,7 @@ final class ArtworkCache {
 
         let client = clientBox.client
         let dir = serverDir()
-        let task = Task<NSImage?, Never> { [weak self] in
+        let task = Task<PlatformImage?, Never> { [weak self] in
             let image = await Self.load(id: id, identity: identity, size: size,
                                         client: client, dir: dir)
             if let self, let image {
@@ -99,7 +103,7 @@ final class ArtworkCache {
     /// Any in-memory variant for the cache identity (largest available), used
     /// as an instant placeholder while the exact size loads — so showing the
     /// same art at a different size doesn't flash the empty placeholder.
-    func cachedVariant(key identity: String?) -> NSImage? {
+    func cachedVariant(key identity: String?) -> PlatformImage? {
         guard let identity, let sizes = sizesByID[identity] else { return nil }
         for size in sizes.sorted(by: >) {
             if let image = cache.object(forKey: "\(serverID)|\(identity)@\(size)" as NSString) {
@@ -139,7 +143,7 @@ final class ArtworkCache {
             try? fetched.write(to: cacheURL, options: .atomic)
             data = fetched
         }
-        guard let data, NSImage(data: data) != nil else { return nil }
+        guard let data, PlatformImage(data: data) != nil else { return nil }
 
         let safeName = displayName
             .replacingOccurrences(of: "/", with: "-")
@@ -170,7 +174,7 @@ final class ArtworkCache {
     }
 
     private nonisolated static func load(id: String, identity: String, size: Int,
-                                         client: SubsonicClient, dir: URL) async -> NSImage? {
+                                         client: SubsonicClient, dir: URL) async -> PlatformImage? {
         let fileURL = dir.appendingPathComponent(filename(identity: identity, size: size))
         // Disk first: cover art doesn't change, so a hit is authoritative
         // (and never waits on the network limiter).
@@ -183,9 +187,9 @@ final class ArtworkCache {
         return decode(data, maxPixels: size)
     }
 
-    /// Decode to a bitmap now, off the main actor. `NSImage(data:)` defers
+    /// Decode to a bitmap now, off the main actor. `PlatformImage(data:)` defers
     /// that to the first draw — on the main thread, mid-scroll.
-    nonisolated static func decode(_ data: Data, maxPixels: Int) -> NSImage? {
+    nonisolated static func decode(_ data: Data, maxPixels: Int) -> PlatformImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
@@ -195,7 +199,7 @@ final class ArtworkCache {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
         else { return nil }
-        return NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))
+        return PlatformImage(cgImage: image, size: CGSize(width: image.width, height: image.height))
     }
 
     /// Fetch behind the concurrency cap. One retry: after the server's
@@ -259,7 +263,7 @@ final class ArtworkCache {
 }
 
 /// Lets the @MainActor cache hold a reference to the actor-isolated client
-/// without retaining AppModel directly.
+/// without retaining Session directly.
 final class ClientBox {
     let client: SubsonicClient
     init(_ client: SubsonicClient) { self.client = client }

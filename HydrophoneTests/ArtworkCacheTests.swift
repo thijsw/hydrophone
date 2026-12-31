@@ -3,7 +3,7 @@ import Foundation
 @testable import Hydrophone
 
 /// Regression test for `ArtworkCache`. `clientBox` was declared `weak`, so the
-/// inline `ClientBox(client)` AppModel assigned had no other owner and
+/// inline `ClientBox(client)` Session assigned had no other owner and
 /// deallocated immediately — leaving `clientBox` nil and artwork never loading.
 @MainActor
 struct ArtworkCacheTests {

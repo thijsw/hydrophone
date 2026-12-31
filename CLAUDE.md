@@ -19,10 +19,32 @@ swiftlint   # config in .swiftlint.yml; must pass clean
   picked up automatically (synchronized groups).
 - Tests are hermetic. `LiveDecodeTests` and `LivePlaybackTests` (real engine,
   muted) need a server: set `TEST_RUNNER_HYDROPHONE_HOST/USER/PASS`.
-- CI runs the suite on pushes to `main` and on pull requests.
+- CI runs the suite and builds the iPhone app on pushes to `main` and on pull
+  requests.
 - DEBUG only: `HYDROPHONE_SCREENSHOT_SERVER/USER/PASS` runs the app against
   another server without touching the Keychain; `HYDROPHONE_SCREENSHOT_FRESH=1`
   starts unconfigured.
+
+## iOS app
+
+- Target `HydrophoneiOS` (iOS 17+): `HydrophoneiOS/` plus what both apps share:
+  the `Models`, `Networking`, `Playback`, `Services`, `UI/Shared` and
+  `Resources/Fonts` folders of `Hydrophone/`. The rest of `UI/` and `App/` are
+  Mac only.
+- `Session` wires the services and models for both apps. CarPlay (planned) can
+  launch the app without a window, so whatever it needs belongs there or in a
+  model, never in a view.
+- `Router` holds the tab and its open pages; open a page from a menu or the
+  player with `router.show(_:)`. `TabPage` lists what can be opened.
+- Bare symbols are buttons with `SymbolButtonStyle`: a `.frame` or
+  `.contentShape` around a button doesn't take taps.
+- Mobile data has its own streaming quality (`TranscodePrefs.Network`).
+- Sign-in in the simulator needs a signed build (`CODE_SIGN_IDENTITY=-`), or the
+  Keychain refuses.
+- Shared code must compile for both: wrap Core Audio devices and AppKit in
+  `#if os(macOS)`, use `PlatformTypes.swift` for images and colors.
+- The system picks the output; `AudioSession` claims it and reports calls and
+  unplugged headphones.
 
 ## House rules
 

@@ -83,14 +83,14 @@ final class PlayerModel {
     // Internal (not private): the scrobbling logic lives in
     // PlayerModel+Scrobbling.swift and stored properties can't move with it.
     /// Reports plays to the server (`scrobble`): (songId, submission).
-    /// Injected by AppModel; nil in tests.
+    /// Injected by Session; nil in tests.
     @ObservationIgnored let scrobbler: (@Sendable (String, Bool) async -> Void)?
     /// The current track's play has been recorded (once per track start).
     @ObservationIgnored var submittedScrobble = false
     // Internal (not private): play-queue persistence lives in
     // PlayerModel+PlayQueue.swift.
     /// Persists the play queue server-side (`savePlayQueue`). Injected by
-    /// AppModel; nil in tests.
+    /// Session; nil in tests.
     @ObservationIgnored let queueStore: (@Sendable (PlayQueueSnapshot) async -> Void)?
     /// Wall-clock throttle for the periodic (position-driven) queue saves.
     @ObservationIgnored var lastQueueSave: Date = .distantPast

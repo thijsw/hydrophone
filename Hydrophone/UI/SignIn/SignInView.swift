@@ -11,10 +11,6 @@ struct SignInView: View {
 
     private var usesKey: Bool { connection.authMethod == .apiKey }
     private var isBusy: Bool { connection.state == .connecting }
-    private var isComplete: Bool {
-        !connection.serverAddress.isEmpty && !connection.secret.isEmpty
-            && (usesKey || !connection.username.isEmpty)
-    }
 
     var body: some View {
         @Bindable var connection = connection
@@ -46,17 +42,14 @@ struct SignInView: View {
             Button(isBusy ? "Signing in…" : "Sign In", action: signIn)
                 .buttonStyle(PillButtonStyle(kind: .filled, isWide: true))
                 .keyboardShortcut(.defaultAction)
-                .disabled(isBusy || !isComplete)
+                .disabled(isBusy || !connection.isFormComplete)
                 .padding(.top, 4)
 
             Text("Your \(usesKey ? "API key" : "password") is kept in this Mac’s keychain.")
                 .font(.geist(12)).foregroundStyle(.ink2)
 
             HStack(spacing: 16) {
-                Button(usesKey ? "Use a password" : "Use an API key") {
-                    connection.authMethod = usesKey ? .tokenSalt : .apiKey
-                    connection.secret = ""
-                }
+                Button(usesKey ? "Use a password" : "Use an API key", action: connection.toggleAuthMethod)
                 .disabled(isBusy)
                 Spacer()
                 if isBusy {
@@ -110,10 +103,7 @@ struct SignInView: View {
     private func signIn() { attempt = Task { await connection.signIn() } }
 
     private func useDemo() {
-        connection.serverAddress = "https://demo.navidrome.org"
-        connection.authMethod = .tokenSalt
-        connection.username = "demo"
-        connection.secret = "demo"
+        connection.useDemo()
         signIn()
     }
 }

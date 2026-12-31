@@ -1,20 +1,20 @@
-import AppKit
+import CoreGraphics
 
 extension ArtworkCache {
     /// The cover's characteristic color, for tinting the page around it. Asks
     /// for the size the album page shows: smaller cached variants can come from
     /// a track with artwork of its own.
-    func tint(of album: Album) async -> NSColor? {
+    func tint(of album: Album) async -> PlatformColor? {
         await image(coverArt: album.coverArt, cacheKey: album.artworkKey, size: 480)?.characteristicColor
     }
 }
 
-extension NSImage {
+extension PlatformImage {
     /// Average color, weighted towards the vivid parts: a plain average of a
     /// colorful cover is mud.
-    var characteristicColor: NSColor? {
+    var characteristicColor: PlatformColor? {
         let side = 24
-        guard let image = cgImage(forProposedRect: nil, context: nil, hints: nil),
+        guard let image = bitmap,
               let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8,
                                       bytesPerRow: side * 4,
                                       space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
@@ -33,7 +33,6 @@ extension NSImage {
             sum.blue += blue * weight
             sum.weight += weight
         }
-        return NSColor(srgbRed: sum.red / sum.weight, green: sum.green / sum.weight,
-                       blue: sum.blue / sum.weight, alpha: 1)
+        return PlatformColor(srgbRed: sum.red / sum.weight, sum.green / sum.weight, sum.blue / sum.weight)
     }
 }

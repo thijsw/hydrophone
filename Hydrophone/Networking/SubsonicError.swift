@@ -7,6 +7,8 @@ enum SubsonicError: Error, Sendable, Equatable {
     case transport(String)
     case http(status: Int)
     case decoding(String)
+    /// A web page came back: a wrong address, or a login page in front of the server.
+    case webPage
     /// A Subsonic API-level failure carrying the server's error code + message.
     case api(code: Int, message: String)
 
@@ -40,6 +42,10 @@ enum SubsonicError: Error, Sendable, Equatable {
         case let .transport(message): return "Could not reach the server: \(message)"
         case let .http(status): return "The server returned HTTP \(status)."
         case let .decoding(message): return "Unexpected response from the server: \(message)"
+        case .webPage: return """
+            This address opens a website, not a music server. Check the address, \
+            or whether a sign-in page is in front of the server.
+            """
         case .api(code: 40, _): return "Wrong username or password."
         case .api(code: 44, _): return "The server doesn’t know this API key."
         case let .api(code, message): return "Server error \(code): \(message)"

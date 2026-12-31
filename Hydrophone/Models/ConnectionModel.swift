@@ -75,6 +75,24 @@ final class ConnectionModel {
 
     var isConfigured: Bool { credentials.load() != nil }
 
+    /// Everything the form asks for is filled in.
+    var isFormComplete: Bool {
+        !serverAddress.isEmpty && !secret.isEmpty && (authMethod == .apiKey || !username.isEmpty)
+    }
+
+    func toggleAuthMethod() {
+        authMethod = authMethod == .apiKey ? .tokenSalt : .apiKey
+        secret = ""
+    }
+
+    /// Fill in Navidrome's public demo server.
+    func useDemo() {
+        serverAddress = "https://demo.navidrome.org"
+        authMethod = .tokenSalt
+        username = "demo"
+        secret = "demo"
+    }
+
     /// Build credentials from the current form, or nil if the form is invalid.
     private func formCredentials() -> ServerCredentials? {
         guard let url = Self.normalizedBaseURL(from: serverAddress) else { return nil }
@@ -189,9 +207,6 @@ final class ConnectionModel {
     }
 
     private func persistTranscodePrefs() {
-        let defaults = UserDefaults.standard
-        defaults.set(transcodeEnabled, forKey: "transcodeEnabled")
-        defaults.set(transcodeFormat, forKey: "transcodeFormat")
-        defaults.set(transcodeMaxBitRate, forKey: "transcodeMaxBitRate")
+        TranscodePrefs(format: streamFormat, maxBitRate: transcodeMaxBitRate).save(for: .regular)
     }
 }
