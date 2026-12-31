@@ -99,6 +99,8 @@ final class PlayerModel {
     /// Chains queue saves so rapid track-skips can't land out of order
     /// server-side (an older snapshot overwriting a newer one).
     @ObservationIgnored var queueSaveTask: Task<Void, Never>?
+    /// The last session's queue is on its way.
+    var isRestoring = false
     /// Where a restored queue resumes; consumed by the next stopped→play.
     @ObservationIgnored private(set) var resumePosition: TimeInterval = 0
 

@@ -10,8 +10,7 @@ struct AlbumDetailView: View {
     @State private var discSubtitles: [Int: String] = [:]
     @State private var otherAlbums: [Album] = []
     @State private var isLoading = true
-    /// Held back until everything is in, so the page doesn't build up in steps.
-    @State private var isShown = false
+    @State private var isComplete = false
 
     var body: some View {
         ScrollView {
@@ -22,14 +21,8 @@ struct AlbumDetailView: View {
                 if !otherAlbums.isEmpty { moreByArtist }
             }
         }
-        .opacity(isShown ? 1 : 0)
-        .animation(.easeOut(duration: 0.12), value: isShown)
+        .appears(when: isComplete)
         .navigationTitle(album.name)
-        .task {
-            // A slow server: show what there is.
-            try? await Task.sleep(for: .milliseconds(400))
-            isShown = true
-        }
         .task {
             async let others = library.albums(besides: album)
             // One getAlbum fetch supplies both the tracks and the disc
@@ -39,7 +32,7 @@ struct AlbumDetailView: View {
             discSubtitles = detail?.discSubtitles ?? [:]
             isLoading = false
             otherAlbums = await others
-            isShown = true
+            isComplete = true
             await library.loadStarredIfNeeded()
         }
     }

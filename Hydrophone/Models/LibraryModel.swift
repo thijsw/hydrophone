@@ -73,6 +73,8 @@ final class LibraryModel {
     // Internal setter (not private): playlist CRUD lives in
     // LibraryModel+Playlists.swift.
     var playlists: [Playlist] = []
+    /// The server has said which there are, if any.
+    var arePlaylistsLoaded = false
 
     static let pageSize = 100
 
@@ -96,6 +98,7 @@ final class LibraryModel {
         songsAreSample = false
         songFilter = SongFilter()
         playlists = []
+        arePlaylistsLoaded = false
         albums = []
         albumOffset = 0
         albumsExhausted = false

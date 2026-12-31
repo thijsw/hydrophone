@@ -13,6 +13,7 @@ extension LibraryModel {
         do {
             playlists = try await client.list(.playlists, of: Playlist.self)
                 .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            arePlaylistsLoaded = true
         } catch {
             // keep existing
         }

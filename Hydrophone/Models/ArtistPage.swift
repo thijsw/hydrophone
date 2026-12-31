@@ -9,6 +9,9 @@ final class ArtistPage {
     private(set) var albumsState: LibraryModel.Load<[Album]> = .loading
     private(set) var topSongs: [Song] = []
     private(set) var info: ArtistInfo?
+    /// The top songs are in, or too late to keep the albums waiting.
+    private(set) var areTopSongsSettled = false
+    private(set) var isInfoLoaded = false
 
     var albums: [Album] { albumsState.value ?? [] }
 
@@ -18,18 +21,41 @@ final class ArtistPage {
         return "\(albumCount(albums.count)) · \(songCount(songs))"
     }
 
-    /// Each part shows as it arrives: the biography can take the server a while.
+    /// Everything is in.
+    var isComplete: Bool { !albumsState.isLoading && areTopSongsSettled && isInfoLoaded }
+
+    /// The server can take a while over the biography and the top songs, which
+    /// it may have to look up elsewhere.
     func load(_ artist: Artist, from library: LibraryModel) async {
         // Coming back to the page keeps what it shows.
         if !albumsState.isLoaded { albumsState = .loading }
-        async let info = library.artistInfo(id: artist.id)
-        async let topSongs = library.topSongs(artist: artist.name, count: 5)
+        async let info: Void = loadInfo(artist, from: library)
+        async let topSongs: Void = loadTopSongs(artist, from: library)
         do throws(SubsonicError) {
             albumsState = .loaded(try await library.albums(forArtist: artist.id))
         } catch {
             albumsState = .failed(error.userMessage)
         }
-        self.topSongs = await topSongs
-        self.info = await info
+        _ = await (info, topSongs)
+    }
+
+    private func loadInfo(_ artist: Artist, from library: LibraryModel) async {
+        let loaded = await library.artistInfo(id: artist.id)
+        if Task.isCancelled { return }
+        info = loaded
+        isInfoLoaded = true
+    }
+
+    private func loadTopSongs(_ artist: Artist, from library: LibraryModel) async {
+        // The albums below them don't wait longer than this.
+        let patience = Task {
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { areTopSongsSettled = true }
+        }
+        defer { patience.cancel() }
+        let loaded = await library.topSongs(artist: artist.name, count: 5)
+        if Task.isCancelled { return }
+        topSongs = loaded
+        areTopSongsSettled = true
     }
 }
