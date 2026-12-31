@@ -30,11 +30,8 @@ final class ArtworkCache {
     /// tiers so artwork never mixes across servers.
     private var serverID = "default"
 
-    /// Set by Session so the cache can build authenticated cover-art URLs.
-    /// Held strongly: the cache is a process-lifetime singleton and `ClientBox`
-    /// only retains the `SubsonicClient` (no cycle). A `weak` ref here would let
-    /// the inline `ClientBox(client)` deallocate immediately → no artwork.
-    var clientBox: ClientBox?
+    /// Set by Session, to build authenticated cover-art URLs.
+    var client: SubsonicClient?
 
     /// Network fetches only (disk hits bypass): Navidrome rate-limits cover
     /// art by default, and a Home page + grid can otherwise fire dozens of
@@ -75,13 +72,12 @@ final class ArtworkCache {
     /// only feeds the fetch URL. Passing the same key for different coverArt
     /// ids (all songs of one album) makes them share entries and downloads.
     func image(coverArt id: String?, cacheKey: String? = nil, size: Int) async -> PlatformImage? {
-        guard let id, !id.isEmpty, let clientBox else { return nil }
+        guard let id, !id.isEmpty, let client else { return nil }
         let identity = cacheKey ?? id
         let key = "\(serverID)|\(identity)@\(size)"
         if let cached = cache.object(forKey: key as NSString) { return cached }
         if let existing = inFlight[key] { return await existing.value }
 
-        let client = clientBox.client
         let dir = serverDir()
         let task = Task<PlatformImage?, Never> { [weak self] in
             let image = await Self.load(id: id, identity: identity, size: size,
@@ -113,21 +109,15 @@ final class ArtworkCache {
         return nil
     }
 
-    /// Drop the in-memory tier (disk store persists — artwork is immutable).
-    func purge() {
-        cache.removeAllObjects()
-        sizesByID.removeAll()
-    }
-
     /// The original-size artwork, staged as a nicely-named image file for
     /// Quick Look (the panel titles itself with the filename). The original
     /// bytes are disk-cached like any other size (keyed size 0).
     func originalImageFileURL(coverArt id: String?, cacheKey: String? = nil,
                               displayName: String) async -> URL? {
-        guard let id, !id.isEmpty, let clientBox else { return nil }
+        guard let id, !id.isEmpty, let client else { return nil }
         return await Self.stageOriginal(id: id, identity: cacheKey ?? id,
                                         displayName: displayName,
-                                        client: clientBox.client, dir: serverDir())
+                                        client: client, dir: serverDir())
     }
 
     private nonisolated static func stageOriginal(id: String, identity: String,
@@ -260,11 +250,4 @@ final class ArtworkCache {
     private nonisolated static func sha(of string: String) -> String {
         SHA256.hash(data: Data(string.utf8)).map { String(format: "%02x", $0) }.joined()
     }
-}
-
-/// Lets the @MainActor cache hold a reference to the actor-isolated client
-/// without retaining Session directly.
-final class ClientBox {
-    let client: SubsonicClient
-    init(_ client: SubsonicClient) { self.client = client }
 }

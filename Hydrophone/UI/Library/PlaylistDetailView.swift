@@ -10,11 +10,7 @@ struct PlaylistDetailView: View {
 
     /// The sidebar's entry, which knows about renaming and added songs first.
     private var listed: Playlist? { library.playlists.first { $0.id == playlistID } }
-    private var loaded: Playlist? {
-        if case let .loaded(playlist) = state { return playlist }
-        return nil
-    }
-    private var name: String { listed?.name ?? loaded?.name ?? "Playlist" }
+    private var name: String { listed?.name ?? state.value?.name ?? "Playlist" }
 
     var body: some View {
         Group {
@@ -33,7 +29,7 @@ struct PlaylistDetailView: View {
         .task { await reload() }
         // Songs were added from elsewhere.
         .onChange(of: listed?.songCount) { _, count in
-            guard let count, let loaded, count != loaded.entry?.count ?? 0 else { return }
+            guard let count, let loaded = state.value, count != loaded.entry?.count ?? 0 else { return }
             Task { await reload() }
         }
     }
@@ -92,13 +88,13 @@ struct PlaylistDetailView: View {
             state = .loaded(try await library.playlist(id: playlistID))
         } catch {
             // What's shown already beats an error.
-            if loaded == nil { state = .failed(error.userMessage) }
+            if !state.isLoaded { state = .failed(error.userMessage) }
         }
     }
 
     /// Show the new order right away; the server's word follows.
     private func edit(_ change: (inout [Song]) -> Void, save: @escaping (Playlist) async -> Void) {
-        guard var playlist = loaded, var songs = playlist.entry else { return }
+        guard var playlist = state.value, var songs = playlist.entry else { return }
         change(&songs)
         playlist.entry = songs
         state = .loaded(playlist)

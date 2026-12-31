@@ -41,8 +41,8 @@ final class TrackRowView: NSTableRowView {
 final class DiscHeaderRowView: NSTableRowView {
     init(_ header: DiscHeader) {
         super.init(frame: .zero)
-        let title = Self.label("Disc \(header.disc)", .geist(13, .medium), Palette.ink)
-        let subtitle = Self.label(header.subtitle ?? "", .geist(13), Palette.ink2)
+        let title = NSTextField(label: "Disc \(header.disc)", font: .geist(13, .medium), color: Palette.ink)
+        let subtitle = NSTextField(label: header.subtitle ?? "", font: .geist(13), color: Palette.ink2)
         subtitle.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         [title, subtitle].forEach(addSubview)
         NSLayoutConstraint.activate([
@@ -57,14 +57,16 @@ final class DiscHeaderRowView: NSTableRowView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) not supported") }
+}
 
-    private static func label(_ text: String, _ font: NSFont, _ color: NSColor) -> NSTextField {
-        let label = NSTextField(labelWithString: text)
-        label.font = font
-        label.textColor = color
-        label.lineBreakMode = .byTruncatingTail
-        label.translatesAutoresizingMaskIntoConstraints = false
-        return label
+extension NSTextField {
+    /// One line of text, to place with constraints.
+    convenience init(label text: String, font: NSFont, color: NSColor) {
+        self.init(labelWithString: text)
+        self.font = font
+        textColor = color
+        lineBreakMode = .byTruncatingTail
+        translatesAutoresizingMaskIntoConstraints = false
     }
 }
 
@@ -140,29 +142,6 @@ final class TrackScrollView: NSScrollView {
         }
         table.sizeToFit()
     }
-}
-
-/// Cell for the Quality column: "FLAC", "24/96", "320 kbps".
-final class QualityBadgeCell: NSTableCellView {
-    init(text: String, isHiRes: Bool) {
-        super.init(frame: .zero)
-        let label = NSTextField(labelWithString: text)
-        label.font = .geistMono(11)
-        label.textColor = isHiRes ? Palette.hiRes : Palette.ink3
-        label.lineBreakMode = .byTruncatingTail
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(label)
-        textField = label
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: TrackTableMetrics.cellInset),
-            label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor,
-                                            constant: -TrackTableMetrics.cellInset),
-            label.centerYAnchor.constraint(equalTo: centerYAnchor)
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) not supported") }
 }
 
 /// Marks the current track: three bars that move while it plays.

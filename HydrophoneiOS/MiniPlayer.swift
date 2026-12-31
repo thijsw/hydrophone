@@ -10,8 +10,7 @@ struct MiniPlayer: View {
             HStack(spacing: 0) {
                 Button { router.isPlayerOpen = true } label: {
                     HStack(spacing: 12) {
-                        ArtworkView(coverArt: song.coverArt, cacheKey: song.artworkKey, size: 36,
-                                    title: song.album ?? song.title)
+                        ArtworkView(song: song, size: 36)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(song.title).font(.geist(14, .medium)).foregroundStyle(.ink)
                             Text(song.artist ?? "—").font(.geist(12)).foregroundStyle(.ink2)

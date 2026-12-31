@@ -3,7 +3,7 @@ import Security
 import os
 
 /// The persisted server connection + authentication material.
-struct ServerCredentials: Sendable, Equatable {
+struct ServerCredentials: Sendable, Equatable, Codable {
     var baseURL: URL
     var username: String
     /// The authentication secret. For token+salt auth this is the password;
@@ -37,18 +37,15 @@ protocol CredentialStore: Sendable {
 /// app's service identifier. The raw secret never leaves the Keychain except
 /// when building authenticated requests; the derived token is never persisted.
 final class KeychainCredentialStore: CredentialStore, @unchecked Sendable {
-    private let service = "app.hydrophone.credentials"
-    private let account = "primary-server"
+    /// Finds the one item there is.
+    private let item: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "app.hydrophone.credentials",
+        kSecAttrAccount as String: "primary-server"
+    ]
     /// Every request and several views ask for the credentials; one Keychain
     /// round-trip (an IPC to securityd) is enough. Outer nil = not read yet.
     private let cached = OSAllocatedUnfairLock<ServerCredentials??>(initialState: nil)
-
-    private struct Payload: Codable {
-        var baseURL: URL
-        var username: String
-        var secret: String
-        var authMethod: ServerCredentials.AuthMethod
-    }
 
     func load() -> ServerCredentials? {
         cached.withLock { cached in
@@ -62,63 +59,32 @@ final class KeychainCredentialStore: CredentialStore, @unchecked Sendable {
     }
 
     private func read() -> ServerCredentials? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
-        ]
-        var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-              let data = item as? Data,
-              let payload = try? JSONDecoder().decode(Payload.self, from: data)
+        var query = item
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var found: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess, let data = found as? Data
         else { return nil }
-        return ServerCredentials(
-            baseURL: payload.baseURL,
-            username: payload.username,
-            secret: payload.secret,
-            authMethod: payload.authMethod
-        )
+        return try? JSONDecoder().decode(ServerCredentials.self, from: data)
     }
 
     func save(_ credentials: ServerCredentials) throws {
-        let payload = Payload(
-            baseURL: credentials.baseURL,
-            username: credentials.username,
-            secret: credentials.secret,
-            authMethod: credentials.authMethod
-        )
-        let data = try JSONEncoder().encode(payload)
+        let data = try JSONEncoder().encode(credentials)
         cached.withLock { $0 = nil }
 
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account
-        ]
-        let attributes: [String: Any] = [kSecValueData as String: data]
-
-        let status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        var status = SecItemUpdate(item as CFDictionary, [kSecValueData as String: data] as CFDictionary)
         if status == errSecItemNotFound {
-            var insert = query
+            var insert = item
             insert[kSecValueData as String] = data
             insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-            let addStatus = SecItemAdd(insert as CFDictionary, nil)
-            guard addStatus == errSecSuccess else { throw KeychainError(status: addStatus) }
-        } else if status != errSecSuccess {
-            throw KeychainError(status: status)
+            status = SecItemAdd(insert as CFDictionary, nil)
         }
+        guard status == errSecSuccess else { throw KeychainError(status: status) }
     }
 
     func clear() throws {
         cached.withLock { $0 = nil }
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account
-        ]
-        let status = SecItemDelete(query as CFDictionary)
+        let status = SecItemDelete(item as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw KeychainError(status: status)
         }

@@ -37,9 +37,7 @@ struct MiniPlayer: View {
     }
 
     private var cover: some View {
-        ArtworkView(coverArt: player.currentTrack?.coverArt, cacheKey: player.currentTrack?.artworkKey,
-                    size: Self.width, cornerRadius: 0, placeholderSymbol: "waveform",
-                    title: player.currentTrack.map { $0.album ?? $0.title })
+        ArtworkView(song: player.currentTrack, size: Self.width, cornerRadius: 0, placeholderSymbol: "waveform")
             .overlay { WindowDragArea() }
             .overlay(alignment: .topTrailing) {
                 Button {

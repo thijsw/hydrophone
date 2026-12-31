@@ -10,8 +10,7 @@ struct AlbumTile: View {
         NavigationLink(value: album) {
             VStack(alignment: .leading, spacing: 8) {
                 GeometryReader { geo in
-                    ArtworkView(coverArt: album.coverArt, cacheKey: album.artworkKey,
-                                size: geo.size.width, cornerRadius: 8, title: album.name)
+                    ArtworkView(album: album, size: geo.size.width, cornerRadius: 8)
                 }
                 .aspectRatio(1, contentMode: .fit)
                 VStack(alignment: .leading, spacing: 1) {

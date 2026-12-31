@@ -78,7 +78,6 @@ private struct AccountSettingsView: View {
 }
 
 private struct PlaybackSettingsView: View {
-    @Environment(ConnectionModel.self) private var connection
     @Environment(OutputModel.self) private var output
     /// Bit-perfect-style rate matching (PlaybackService reads the same key,
     /// defaulting to on).
@@ -86,10 +85,21 @@ private struct PlaybackSettingsView: View {
     /// Scrobbling (PlayerModel reads the same key, defaulting to on).
     @AppStorage("scrobbleEnabled") private var scrobbleEnabled = true
     /// Volume normalization (PlayerModel+ReplayGain reads the same key).
-    @AppStorage("replayGainMode") private var replayGainMode = ReplayGainMode.off.rawValue
+    @AppStorage("replayGainMode") private var replayGainMode = ReplayGainMode.off
+    // What the server sends (TranscodePrefs reads the same keys).
+    @AppStorage("transcodeEnabled") private var isTranscoding = false
+    @AppStorage("transcodeFormat") private var transcodeFormat = "mp3"
+    @AppStorage("transcodeMaxBitRate") private var maxBitRate = 320
+
+    /// A format to convert to, or nil for the original file.
+    private var streamFormat: Binding<String?> {
+        Binding(get: { isTranscoding ? transcodeFormat : nil }, set: { format in
+            isTranscoding = format != nil
+            if let format { transcodeFormat = format }
+        })
+    }
 
     var body: some View {
-        @Bindable var connection = connection
         Form {
             Section("Output") {
                 OutputDevicePicker()
@@ -103,9 +113,9 @@ private struct PlaybackSettingsView: View {
                          "Other sound may blip when the rate changes.")
                 }
                 Picker(selection: $replayGainMode) {
-                    Text("Off").tag(ReplayGainMode.off.rawValue)
-                    Text("Per Album").tag(ReplayGainMode.album.rawValue)
-                    Text("Per Track").tag(ReplayGainMode.track.rawValue)
+                    Text("Off").tag(ReplayGainMode.off)
+                    Text("Per Album").tag(ReplayGainMode.album)
+                    Text("Per Track").tag(ReplayGainMode.track)
                 } label: {
                     Text("ReplayGain")
                     Text("Evens out loudness, from the next song on. Adjusting volume means " +
@@ -113,15 +123,15 @@ private struct PlaybackSettingsView: View {
                 }
             }
             Section("Streaming") {
-                Picker("Quality", selection: $connection.streamFormat) {
+                Picker("Quality", selection: streamFormat) {
                     Text("Original File").tag(String?.none)
                     Divider()
                     Text("Opus").tag(String?.some("opus"))
                     Text("AAC").tag(String?.some("aac"))
                     Text("MP3").tag(String?.some("mp3"))
                 }
-                if connection.streamFormat != nil {
-                    Picker("Maximum bitrate", selection: $connection.transcodeMaxBitRate) {
+                if isTranscoding {
+                    Picker("Maximum bitrate", selection: $maxBitRate) {
                         ForEach([128, 192, 256, 320], id: \.self) { Text("\($0) kbps").tag($0) }
                     }
                 }

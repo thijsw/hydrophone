@@ -19,8 +19,7 @@ struct QueueView: View {
 
     private func currentSong(_ song: Song) -> some View {
         HStack(spacing: 14) {
-            ArtworkView(coverArt: song.coverArt, cacheKey: song.artworkKey, size: 60, cornerRadius: 8,
-                        title: song.album ?? song.title)
+            ArtworkView(song: song, size: 60, cornerRadius: 8)
             VStack(alignment: .leading, spacing: 2) {
                 Text(song.title).font(.geist(17, .medium)).foregroundStyle(.pulse)
                 Text(song.artist ?? "—").font(.geist(14)).foregroundStyle(.ink2)
@@ -83,8 +82,7 @@ struct QueueView: View {
 
     private func row(_ entry: Entry) -> some View {
         HStack(spacing: 12) {
-            ArtworkView(coverArt: entry.song.coverArt, cacheKey: entry.song.artworkKey, size: 42, cornerRadius: 5,
-                        title: entry.song.album ?? entry.song.title)
+            ArtworkView(song: entry.song, size: 42, cornerRadius: 5)
             VStack(alignment: .leading, spacing: 1) {
                 Text(entry.song.title).font(.geist(16)).foregroundStyle(.ink)
                 Text(entry.song.artist ?? "—").font(.geist(13)).foregroundStyle(.ink2)

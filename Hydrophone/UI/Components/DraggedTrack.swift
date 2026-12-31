@@ -1,19 +1,19 @@
-import Foundation
 import CoreTransferable
 import UniformTypeIdentifiers
 
-/// Drag payload for a track row. Carries the song id (so it can be *added* to a
-/// playlist when dropped on the sidebar) plus its source row index (so it can be
-/// *reordered* when dropped within its own playlist — unambiguous even when the
-/// same song appears twice), and the full song record (so a drop into the Up
-/// Next queue can insert it without a fetch). Encoded as JSON, a
-/// system-registered type, so the in-app drag-and-drop matches reliably.
+/// A song dragged from a track list, to a playlist or the queue. As JSON, a
+/// type the system knows, which makes dropping it within the app reliable.
 struct DraggedTrack: Codable, Transferable, Sendable {
-    let songId: String
+    let song: Song
+    /// Its row in the list.
     let index: Int
-    var song: Song?
 
     static var transferRepresentation: some TransferRepresentation {
         CodableRepresentation(contentType: .json)
     }
+}
+
+extension [DraggedTrack] {
+    /// As they were in the list: a drop delivers them in any order.
+    var songs: [Song] { sorted { $0.index < $1.index }.map(\.song) }
 }

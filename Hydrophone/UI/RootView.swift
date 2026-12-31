@@ -153,7 +153,7 @@ struct RootView: View {
         }
         let color = await ArtworkCache.shared.tint(of: album)
         if Task.isCancelled { return }
-        withAnimation { tint = color.map { Color(nsColor: $0) } }
+        withAnimation { tint = color.map { Color(platform: $0) } }
     }
 
     private var pageBackground: some View {

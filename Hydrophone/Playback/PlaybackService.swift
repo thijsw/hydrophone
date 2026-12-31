@@ -49,8 +49,7 @@ actor PlaybackService {
     /// on — the audiophile behavior (Audirvana/Roon-style): the DAC runs at
     /// the music's native rate, so nothing resamples along the way.
     private var matchRateEnabled: Bool {
-        UserDefaults.standard.object(forKey: "matchDeviceSampleRate") == nil
-            || UserDefaults.standard.bool(forKey: "matchDeviceSampleRate")
+        UserDefaults.standard.bool(forKey: "matchDeviceSampleRate", default: true)
     }
 
     /// Everything needed to decode one track onto the gapless timeline.
@@ -222,7 +221,6 @@ extension PlaybackService {
     }
 
     private func play(_ request: DecodeRequest) {
-        generation += 1
         hardReset()
         transport = .preroll(paused: false)
         // With matching off, new timelines return to the fixed base format.
@@ -321,7 +319,6 @@ extension PlaybackService {
     }
 
     func stop() {
-        generation += 1
         hardReset()
         engine.pause()
         endActivity()
@@ -577,12 +574,15 @@ extension PlaybackService {
     }
 
     #if os(macOS)
-    /// Point the engine's output unit at the selected device (or the current
-    /// system default when none is chosen / the chosen one is gone).
+    /// The selected device, or the current system default when none is chosen
+    /// or the chosen one is gone.
+    private func targetDeviceID() -> AudioDeviceID? {
+        outputDeviceUID.flatMap(AudioOutputDevices.deviceID(forUID:)) ?? AudioOutputDevices.defaultOutputID()
+    }
+
+    /// Point the engine's output unit at the target device.
     private func applyOutputDevice() {
-        guard let audioUnit = engine.outputNode.audioUnit else { return }
-        let resolved = outputDeviceUID.flatMap { AudioOutputDevices.deviceID(forUID: $0) }
-        guard var dev = resolved ?? AudioOutputDevices.defaultOutputID() else { return }
+        guard let audioUnit = engine.outputNode.audioUnit, var dev = targetDeviceID() else { return }
         let status = AudioUnitSetProperty(audioUnit, kAudioOutputUnitProperty_CurrentDevice,
                                           kAudioUnitScope_Global, 0, &dev,
                                           UInt32(MemoryLayout<AudioDeviceID>.size))
@@ -667,10 +667,7 @@ extension PlaybackService {
     /// pinned device vanished, recover onto the fallback; if it came back (or
     /// the effective target otherwise changed), re-pin live.
     private func handleDevicesChanged() {
-        guard engineConnected else { return }
-        let resolved = outputDeviceUID.flatMap { AudioOutputDevices.deviceID(forUID: $0) }
-        let target = resolved ?? AudioOutputDevices.defaultOutputID()
-        guard let target, target != appliedDeviceID else { return }
+        guard engineConnected, let target = targetDeviceID(), target != appliedDeviceID else { return }
         // Whether the pinned device vanished (graph wedged on dead hardware)
         // or returned (re-pin may cross hardware formats), a live property
         // swap isn't trustworthy — rebuild and resume at the playhead.
@@ -684,7 +681,7 @@ extension PlaybackService {
     /// change (reuses the seek path). Keeps the paused state. `force` is for
     /// deliberate switches; unforced calls (config-change notifications)
     /// within a second of a recovery are treated as its echoes and swallowed.
-    private func recoverPlayback(force: Bool = false) {
+    private func recoverPlayback(force: Bool) {
         if !force, let last = lastRecovery, last.duration(to: .now) < .seconds(1) {
             Self.log.info("config-change echo swallowed")
             return
@@ -773,7 +770,6 @@ extension PlaybackService {
             try engine.start()
             return true
         } catch {
-            generation += 1
             hardReset()
             endActivity()
             emit(.failed("Audio engine failed to start: \(error.localizedDescription)"))
@@ -982,7 +978,9 @@ extension PlaybackService {
 
     // MARK: - Teardown / power
 
+    /// Drop the timeline. Callbacks of its buffers no longer count.
     private func hardReset() {
+        generation += 1
         decodeTask?.cancel(); decodeTask = nil
         stopPositionUpdates()
         node.stop()

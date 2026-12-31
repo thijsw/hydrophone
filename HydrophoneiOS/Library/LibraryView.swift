@@ -10,17 +10,14 @@ struct LibraryView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(LibrarySection.allCases, id: \.self) { section in
                     NavigationLink(value: section) { row(section) }
-                    Rectangle().fill(.hairline).frame(height: 1)
+                    Hairline()
                 }
                 HStack {
                     SectionTitle("Playlists")
                     Spacer()
                     Button("New Playlist", systemImage: "plus") { isAddingPlaylist = true }
-                        .labelStyle(.iconOnly)
-                        .font(.system(size: 20))
+                        .buttonStyle(SymbolButtonStyle(size: 20, alignment: .trailing))
                         .foregroundStyle(.tint)
-                        .frame(width: 44, height: 44, alignment: .trailing)
-                        .contentShape(.rect)
                 }
                 .padding(.top, 28)
                 ForEach(library.playlists) { playlist in

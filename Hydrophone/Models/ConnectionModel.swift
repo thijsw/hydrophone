@@ -29,20 +29,6 @@ final class ConnectionModel {
     var secret: String = ""
     var authMethod: ServerCredentials.AuthMethod = .tokenSalt
 
-    /// Transcoding preferences (persisted in UserDefaults, applied at stream time).
-    var transcodeEnabled: Bool { didSet { persistTranscodePrefs() } }
-    var transcodeFormat: String { didSet { persistTranscodePrefs() } }
-    var transcodeMaxBitRate: Int { didSet { persistTranscodePrefs() } }
-
-    /// What the server sends: a format to convert to, or nil for the original file.
-    var streamFormat: String? {
-        get { transcodeEnabled ? transcodeFormat : nil }
-        set {
-            transcodeEnabled = newValue != nil
-            if let newValue { transcodeFormat = newValue }
-        }
-    }
-
     /// Called when the saved account changes (another server or user, or
     /// disconnected), before the new state is published.
     @ObservationIgnored var onAccountChange: (() -> Void)?
@@ -53,13 +39,6 @@ final class ConnectionModel {
     init(client: SubsonicClient, credentials: CredentialStore) {
         self.client = client
         self.credentials = credentials
-
-        let defaults = UserDefaults.standard
-        self.transcodeEnabled = defaults.bool(forKey: "transcodeEnabled")
-        self.transcodeFormat = defaults.string(forKey: "transcodeFormat") ?? "mp3"
-        self.transcodeMaxBitRate = defaults.integer(forKey: "transcodeMaxBitRate") == 0
-            ? 320 : defaults.integer(forKey: "transcodeMaxBitRate")
-
         isSigningIn = credentials.load() == nil
         fillForm() // verified later, by refresh()
     }
@@ -204,9 +183,5 @@ final class ConnectionModel {
         } catch {
             scanMessage = error.userMessage
         }
-    }
-
-    private func persistTranscodePrefs() {
-        TranscodePrefs(format: streamFormat, maxBitRate: transcodeMaxBitRate).save(for: .regular)
     }
 }

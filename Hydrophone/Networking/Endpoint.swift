@@ -85,18 +85,17 @@ struct Endpoint: Sendable {
 
     static let artists = Endpoint("getArtists")
 
-    /// Subsonic has no "all songs" endpoint; the Songs view uses a random
-    /// sample.
+    /// For Shuffle Library, and for Songs on a server that can't list them all.
     static func randomSongs(size: Int) -> Endpoint {
         Endpoint("getRandomSongs") { query("size", size) }
     }
 
     static func artist(id: String) -> Endpoint {
-        Endpoint("getArtist", [.init(name: "id", value: id)])
+        Endpoint("getArtist") { query("id", id) }
     }
 
     static func album(id: String) -> Endpoint {
-        Endpoint("getAlbum", [.init(name: "id", value: id)])
+        Endpoint("getAlbum") { query("id", id) }
     }
 
     static let genres = Endpoint("getGenres")
@@ -126,6 +125,26 @@ struct Endpoint: Sendable {
         Endpoint("getTopSongs") {
             query("artist", artist)
             query("count", count)
+        }
+    }
+
+    // MARK: Media
+    /// The original file, unless there's a format to convert to. `timeOffset`
+    /// (whole seconds) only applies to converted streams.
+    static func stream(id: String, format: String?, maxBitRate: Int?, timeOffset: Int?) -> Endpoint {
+        Endpoint("stream") {
+            query("id", id)
+            query("format", format)
+            query("maxBitRate", maxBitRate)
+            query("timeOffset", timeOffset)
+        }
+    }
+
+    /// The original image without a `size` (in pixels).
+    static func coverArt(id: String, size: Int?) -> Endpoint {
+        Endpoint("getCoverArt") {
+            query("id", id)
+            query("size", size)
         }
     }
 
@@ -162,7 +181,6 @@ struct Endpoint: Sendable {
     enum StarKind: String, Sendable {
         case song = "id"
         case album = "albumId"
-        case artist = "artistId"
     }
 
     static func star(id: String, kind: StarKind = .song, starred: Bool) -> Endpoint {
@@ -185,7 +203,7 @@ struct Endpoint: Sendable {
     static let playlists = Endpoint("getPlaylists")
 
     static func playlist(id: String) -> Endpoint {
-        Endpoint("getPlaylist", [.init(name: "id", value: id)])
+        Endpoint("getPlaylist") { query("id", id) }
     }
 
     /// Create a playlist, or — when `playlistId` is supplied — replace an
@@ -202,19 +220,15 @@ struct Endpoint: Sendable {
     }
 
     static func deletePlaylist(id: String) -> Endpoint {
-        Endpoint("deletePlaylist", [.init(name: "id", value: id)])
+        Endpoint("deletePlaylist") { query("id", id) }
     }
 
-    /// Update a playlist. Supports rename, comment, public flag, adding songs,
-    /// and removing songs by their index within the playlist.
-    static func updatePlaylist(id: String, name: String? = nil, comment: String? = nil,
-                               isPublic: Bool? = nil, songIdsToAdd: [String] = [],
+    /// Rename a playlist, add songs, or remove songs by their index in it.
+    static func updatePlaylist(id: String, name: String? = nil, songIdsToAdd: [String] = [],
                                songIndexesToRemove: [Int] = []) -> Endpoint {
         Endpoint("updatePlaylist", usesFormPost: true) {
             query("playlistId", id)
             query("name", name)
-            query("comment", comment)
-            query("public", isPublic)
             queries("songIdToAdd", songIdsToAdd)
             queries("songIndexToRemove", songIndexesToRemove)
         }

@@ -23,11 +23,11 @@ enum SubsonicError: Error, Sendable, Equatable {
     /// Map a URLSession failure to `.transport`. The ATS cleartext block gets
     /// an actionable message: local plain HTTP is allowed via the
     /// NSAllowsLocalNetworking exception (Info.plist), but a non-local
-    /// `http://` host is refused by macOS and the raw error is cryptic.
+    /// `http://` host is refused by the system and the raw error is cryptic.
     static func transport(from error: any Error) -> SubsonicError {
         if (error as? URLError)?.code == .appTransportSecurityRequiresSecureConnection {
             return .transport("""
-            macOS blocks plain-HTTP connections to non-local servers. \
+            Plain HTTP only works for servers on your own network. \
             Use an https:// address, or a local one \
             (an IP like 192.168.1.10 or a name like nas.local) for a home server.
             """)

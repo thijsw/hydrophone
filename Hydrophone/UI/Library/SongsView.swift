@@ -25,7 +25,7 @@ struct SongsView: View {
                            sortAutosaveKey: "songs", initialSort: .artist,
                            // Restoring against the first page would land in
                            // the wrong place.
-                           scrollAutosaveKey: isComplete ? "songs" : nil,
+                           scrollAutosaveKey: library.songsState.isLoaded ? "songs" : nil,
                            onSelectionChange: { selected = $0 })
         } else if !library.songs.isEmpty {
             ContentUnavailableView {
@@ -42,11 +42,6 @@ struct SongsView: View {
                 LoadFailedView(title: "Can’t Load Songs", message: message) { library.loadSongsIfNeeded() }
             }
         }
-    }
-
-    private var isComplete: Bool {
-        if case .loaded = library.songsState { return true }
-        return false
     }
 }
 
@@ -206,7 +201,7 @@ private struct SongsStatusBar: View {
         .lineLimit(1)
         .padding(.horizontal, 24)
         .frame(height: 28)
-        .overlay(alignment: .top) { Rectangle().fill(.hairline).frame(height: 1) }
+        .overlay(alignment: .top) { Hairline() }
     }
 
     @ViewBuilder private var loading: some View {

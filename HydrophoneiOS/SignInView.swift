@@ -67,7 +67,7 @@ struct SignInView: View {
         .disabled(isBusy)
     }
 
-    private var line: some View { Rectangle().fill(.hairline).frame(height: 1).padding(.leading, 16) }
+    private var line: some View { Hairline().padding(.leading, 16) }
 
     private func field(_ label: String, _ field: Field, @ViewBuilder input: () -> some View) -> some View {
         HStack(spacing: 12) {

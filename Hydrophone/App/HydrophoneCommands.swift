@@ -11,6 +11,7 @@ struct HydrophoneCommands: Commands {
     init(app: AppModel) { self.app = app }
 
     var body: some Commands {
+        @Bindable var player = app.player
         // ⌘N creates a playlist, like Music/iTunes (replaces New Window).
         CommandGroup(replacing: .newItem) {
             button(.newPlaylist)
@@ -68,19 +69,13 @@ struct HydrophoneCommands: Commands {
 
             Divider()
 
-            Picker("Repeat", selection: Binding(
-                get: { app.player.repeatMode },
-                set: { app.player.repeatMode = $0 }
-            )) {
+            Picker("Repeat", selection: $player.repeatMode) {
                 Text("Off").tag(RepeatMode.off)
                 Text("All").tag(RepeatMode.all)
                 Text("One").tag(RepeatMode.one)
             }
 
-            Toggle("Shuffle", isOn: Binding(
-                get: { app.player.shuffle },
-                set: { app.player.shuffle = $0 }
-            ))
+            Toggle("Shuffle", isOn: $player.shuffle)
 
             button(.shuffleLibrary)
             button(.shuffleAlbums)

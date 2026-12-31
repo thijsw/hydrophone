@@ -14,7 +14,6 @@ struct SidebarView: View {
     @Environment(\.openSettings) private var openSettings
 
     @State private var showNewPlaylist = false
-    @State private var newName = ""
     @State private var request: PlaylistRequest?
     @State private var dropTargetID: String?
 
@@ -51,10 +50,7 @@ struct SidebarView: View {
                     HStack {
                         Text("Playlists")
                         Spacer()
-                        Button {
-                            newName = ""
-                            showNewPlaylist = true
-                        } label: {
+                        Button { showNewPlaylist = true } label: {
                             Image(systemName: "plus")
                         }
                         .buttonStyle(.plain)
@@ -79,23 +75,8 @@ struct SidebarView: View {
             await library.loadPlaylistsIfNeeded()
         }
         // File → New Playlist (⌘N) routes here via AppModel.
-        .onChange(of: app.newPlaylistRequests) {
-            newName = ""
-            showNewPlaylist = true
-        }
-        .alert("New Playlist", isPresented: $showNewPlaylist) {
-            TextField("Name", text: $newName)
-            Button("Create") {
-                let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !name.isEmpty else { return }
-                Task {
-                    if let created = await library.createPlaylist(name: name) {
-                        selection = .playlist(id: created.id)
-                    }
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        }
+        .onChange(of: app.newPlaylistRequests) { showNewPlaylist = true }
+        .newPlaylistPrompt(isPresented: $showNewPlaylist) { selection = .playlist(id: $0.id) }
         .playlistDialogs($request)
     }
 
@@ -109,12 +90,8 @@ struct SidebarView: View {
             .padding(.vertical, 6)
             .contentShape(Rectangle())
             .dropDestination(for: DraggedTrack.self) { items, _ in
-                // Multi-item drops arrive in no guaranteed order — the
-                // source row index restores the on-screen order.
-                let ids = items.sorted { $0.index < $1.index }.map(\.songId)
-                guard !ids.isEmpty else { return false }
-                let pid = playlist.id
-                Task { await library.addToPlaylist(id: pid, songIds: ids) }
+                guard !items.isEmpty else { return false }
+                Task { await library.addToPlaylist(id: playlist.id, songIds: items.songs.map(\.id)) }
                 return true
             } isTargeted: { targeted in
                 if targeted {
