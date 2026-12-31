@@ -8,6 +8,8 @@ struct CollectionHeader<Details: View, Actions: View>: View {
     var cacheKey: String?
     let title: String
     let tracks: [Song]
+    /// Keeps room for what the songs will add.
+    var isLoading = false
     /// Texts to put on one line.
     @ViewBuilder var details: Details
     /// Next to Play and Shuffle.
@@ -41,7 +43,11 @@ struct CollectionHeader<Details: View, Actions: View>: View {
                 .font(.geist(14))
                 .foregroundStyle(.ink2)
                 .lineLimit(1)
-                QualityBadges(tracks: tracks)
+                if isLoading {
+                    Badge(text: "FLAC").hidden()
+                } else {
+                    QualityBadges(tracks: tracks)
+                }
                 HStack(spacing: 8) {
                     PlayShuffleButtons(tracks: tracks)
                     actions

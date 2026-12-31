@@ -9,6 +9,9 @@ struct AlbumDetailView: View {
     @State private var tracks: [Song] = []
     @State private var discSubtitles: [Int: String] = [:]
     @State private var otherAlbums: [Album] = []
+    @State private var isLoading = true
+    /// Held back until everything is in, so the page doesn't build up in steps.
+    @State private var isShown = false
 
     var body: some View {
         ScrollView {
@@ -19,20 +22,24 @@ struct AlbumDetailView: View {
                 if !otherAlbums.isEmpty { moreByArtist }
             }
         }
+        .opacity(isShown ? 1 : 0)
+        .animation(.easeOut(duration: 0.12), value: isShown)
         .navigationTitle(album.name)
-        .task(id: album.id) {
-            (tracks, discSubtitles, otherAlbums) = ([], [:], [])
+        .task {
+            // A slow server: show what there is.
+            try? await Task.sleep(for: .milliseconds(400))
+            isShown = true
+        }
+        .task {
             async let others = library.albums(besides: album)
             // One getAlbum fetch supplies both the tracks and the disc
-            // subtitles (multi-disc headers). A cancelled fetch (album
-            // switched underneath) resolves nil — don't clobber with empty.
+            // subtitles (multi-disc headers).
             let detail = await library.album(id: album.id)
-            if Task.isCancelled { return }
             tracks = detail?.song ?? []
             discSubtitles = detail?.discSubtitles ?? [:]
-            let loaded = await others
-            if Task.isCancelled { return }
-            otherAlbums = loaded
+            isLoading = false
+            otherAlbums = await others
+            isShown = true
             await library.loadStarredIfNeeded()
         }
     }
@@ -46,7 +53,8 @@ struct AlbumDetailView: View {
     // MARK: - Header
 
     private var header: some View {
-        CollectionHeader(coverArt: album.coverArt, cacheKey: album.artworkKey, title: album.name, tracks: tracks) {
+        CollectionHeader(coverArt: album.coverArt, cacheKey: album.artworkKey, title: album.name, tracks: tracks,
+                         isLoading: isLoading) {
             details
         } actions: {
             // The library owns star state, optimistic overrides included:
