@@ -32,6 +32,17 @@ struct ArtworkView: View {
         _image = State(initialValue: ArtworkCache.shared.cachedVariant(key: cacheKey ?? coverArt))
     }
 
+    /// The cover of a song's album; without a song, the placeholder.
+    init(song: Song?, size: CGFloat, cornerRadius: CGFloat = 6, placeholderSymbol: String = "music.note") {
+        self.init(coverArt: song?.coverArt, cacheKey: song?.artworkKey, size: size, cornerRadius: cornerRadius,
+                  placeholderSymbol: placeholderSymbol, title: song.map { $0.album ?? $0.title })
+    }
+
+    init(album: Album, size: CGFloat, cornerRadius: CGFloat = 6) {
+        self.init(coverArt: album.coverArt, cacheKey: album.artworkKey, size: size, cornerRadius: cornerRadius,
+                  title: album.name)
+    }
+
     /// Requested pixel size: displayed points × screen scale, rounded up to a
     /// 160px quantum so live resizes (the geometry-sized hero) reuse a handful
     /// of cache entries instead of fetching one variant per pixel.

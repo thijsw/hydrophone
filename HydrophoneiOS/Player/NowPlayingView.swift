@@ -65,9 +65,7 @@ struct NowPlayingView: View {
 
     private func cover(_ song: Song) -> some View {
         GeometryReader { geo in
-            ArtworkView(coverArt: song.coverArt, cacheKey: song.artworkKey,
-                        size: max(min(geo.size.width, geo.size.height - 32), 0), cornerRadius: 14,
-                        title: song.album ?? song.title)
+            ArtworkView(song: song, size: max(min(geo.size.width, geo.size.height - 32), 0), cornerRadius: 14)
                 .shadow(color: .black.opacity(0.35), radius: 25, y: 16)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

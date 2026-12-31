@@ -6,29 +6,25 @@ struct ArtistView: View {
     let artist: Artist
     @Environment(LibraryModel.self) private var library
     @Environment(MixModel.self) private var mixes
-    @State private var albumsState: LibraryModel.Load<[Album]> = .loading
-    @State private var topSongs: [Song] = []
-    @State private var info: ArtistInfo?
+    @State private var page = ArtistPage()
     @State private var isBioExpanded = false
     /// Bumped to load again.
     @State private var attempt = 0
 
-    private var albums: [Album] {
-        if case let .loaded(albums) = albumsState { albums } else { [] }
-    }
+    private var albums: [Album] { page.albums }
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 28) {
                 heading
-                if !topSongs.isEmpty {
+                if !page.topSongs.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         SectionTitle("Top Songs")
-                        SongList(songs: topSongs, subtitle: \.album, detail: { $0.playCount.map(playCount) })
+                        SongList(songs: page.topSongs, subtitle: \.album, detail: { $0.playCount.map(playCount) })
                     }
                 }
                 albumsSection
-                if let similar = info?.similarArtist, !similar.isEmpty {
+                if let similar = page.info?.similarArtist, !similar.isEmpty {
                     Shelf(title: "Similar Artists") {
                         ForEach(similar) { ArtistTile(artist: $0) }
                     }
@@ -42,16 +38,7 @@ struct ArtistView: View {
         // The page says it already.
         .toolbar { ToolbarItem(placement: .principal) { Text("") } }
         .task(id: attempt) {
-            async let infoLoad = library.artistInfo(id: artist.id)
-            async let topLoad = library.topSongs(artist: artist.name, count: 5)
-            // Each as it arrives: the biography can take the server a while.
-            do throws(SubsonicError) {
-                albumsState = .loaded(try await library.albums(forArtist: artist.id))
-            } catch {
-                albumsState = .failed(error.userMessage)
-            }
-            topSongs = await topLoad
-            info = await infoLoad
+            await page.load(artist, from: library)
         }
     }
 
@@ -65,9 +52,7 @@ struct ArtistView: View {
                         .lineLimit(3).minimumScaleFactor(0.6)
                         .accessibilityAddTraits(.isHeader)
                     if !albums.isEmpty {
-                        let songs = albums.reduce(0) { $0 + ($1.songCount ?? 0) }
-                        Text("\(albumCount(albums.count)) · \(songCount(songs))")
-                            .font(.geistMono(13)).foregroundStyle(.ink2)
+                        Text(page.summary).font(.geistMono(13)).foregroundStyle(.ink2)
                     }
                 }
             }
@@ -83,7 +68,7 @@ struct ArtistView: View {
             .disabled(mixes.isPreparing)
             .lineLimit(1)
             .dynamicTypeSize(...DynamicTypeSize.large)
-            if let bio = info?.plainBiography {
+            if let bio = page.info?.plainBiography {
                 Button { withAnimation { isBioExpanded.toggle() } } label: {
                     Text(bio).font(.geist(15)).lineSpacing(3).foregroundStyle(.ink2)
                         .lineLimit(isBioExpanded ? nil : 3)
@@ -95,11 +80,10 @@ struct ArtistView: View {
     }
 
     @ViewBuilder private var albumsSection: some View {
-        switch albumsState {
+        switch page.albumsState {
         case .idle, .loading: ProgressView().frame(maxWidth: .infinity)
         case let .failed(message):
             LoadFailedView(title: "Can’t Load Albums", message: message) {
-                albumsState = .loading
                 attempt += 1
             }
         case let .loaded(albums) where !albums.isEmpty:

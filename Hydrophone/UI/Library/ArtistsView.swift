@@ -99,20 +99,15 @@ struct ArtistDetailView: View {
     let artist: Artist
     @Environment(MixModel.self) private var mixes
     @Environment(LibraryModel.self) private var library
-    @State private var albumsState: LibraryModel.Load<[Album]> = .loading
+    @State private var page = ArtistPage()
     /// Bumped to load again.
     @State private var attempt = 0
-    @State private var topSongs: [Song] = []
-    @State private var info: ArtistInfo?
     /// Persisted (not @State) as the id of the artist whose bio is expanded:
     /// opening an album tears this view down, and Back must not collapse the
     /// bio. A different artist naturally reads as collapsed.
     @AppStorage("artistBioExpandedID") private var bioExpandedID = ""
 
-    private var albums: [Album] {
-        if case let .loaded(albums) = albumsState { return albums }
-        return []
-    }
+    private var albums: [Album] { page.albums }
 
     private var bioExpanded: Bool { bioExpandedID == artist.id }
 
@@ -131,11 +126,11 @@ struct ArtistDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
                 header.padding(.horizontal, 24)
-                if !topSongs.isEmpty {
-                    SongsSection(title: "Top Songs", tracks: topSongs, columns: [.title, .album, .plays, .time])
+                if !page.topSongs.isEmpty {
+                    SongsSection(title: "Top Songs", tracks: page.topSongs, columns: [.title, .album, .plays, .time])
                 }
                 albumsSection
-                if let similar = info?.similarArtist, !similar.isEmpty {
+                if let similar = page.info?.similarArtist, !similar.isEmpty {
                     Shelf(title: "Similar Artists") {
                         ForEach(similar) { ArtistTile(artist: $0) }
                     }
@@ -146,21 +141,12 @@ struct ArtistDetailView: View {
         }
         .scrollPosition(id: scrollBinding, anchor: .top)
         .task(id: attempt) {
-            async let infoLoad = library.artistInfo(id: artist.id)
-            async let topLoad = library.topSongs(artist: artist.name, count: 5)
-            // Each as it arrives: the biography can take the server a while.
-            do throws(SubsonicError) {
-                albumsState = .loaded(try await library.albums(forArtist: artist.id))
-            } catch {
-                albumsState = .failed(error.userMessage)
-            }
-            topSongs = await topLoad
-            info = await infoLoad
+            await page.load(artist, from: library)
         }
     }
 
     @ViewBuilder private var albumsSection: some View {
-        switch albumsState {
+        switch page.albumsState {
         case .idle, .loading:
             ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
         case let .loaded(albums) where !albums.isEmpty:
@@ -174,7 +160,6 @@ struct ArtistDetailView: View {
         case .loaded: EmptyView()
         case let .failed(message):
             LoadFailedView(title: "Can’t Load Albums", message: message) {
-                albumsState = .loading
                 attempt += 1
             }
             .frame(maxWidth: .infinity)
@@ -206,7 +191,7 @@ struct ArtistDetailView: View {
     private var titleAndButtons: some View {
         VStack(alignment: .leading, spacing: 10) {
             PageTitle(artist.name)
-            if !albums.isEmpty { Text(albumSummary).font(.geistMono(12)).foregroundStyle(.ink2) }
+            if !albums.isEmpty { Text(page.summary).font(.geistMono(12)).foregroundStyle(.ink2) }
             HStack(spacing: 8) {
                 Button("Play", systemImage: "play.fill") { mixes.play(albums: albums) }
                     .buttonStyle(PillButtonStyle(kind: .filled))
@@ -221,13 +206,8 @@ struct ArtistDetailView: View {
         }
     }
 
-    private var albumSummary: String {
-        let songs = albums.reduce(0) { $0 + ($1.songCount ?? 0) }
-        return "\(albumCount(albums.count)) · \(songCount(songs))"
-    }
-
     @ViewBuilder private var bio: some View {
-        if let text = info?.plainBiography {
+        if let text = page.info?.plainBiography {
             Button {
                 withAnimation { bioExpandedID = bioExpanded ? "" : artist.id }
             } label: {

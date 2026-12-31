@@ -13,6 +13,11 @@ final class LibraryModel {
         case loading
         case loaded(T)
         case failed(String)
+
+        var isLoading: Bool { if case .loading = self { true } else { false } }
+        /// What was loaded, if it was.
+        var value: T? { if case let .loaded(value) = self { value } else { nil } }
+        var isLoaded: Bool { value != nil }
     }
 
     private(set) var albums: [Album] = []
@@ -115,20 +120,19 @@ final class LibraryModel {
     // MARK: - Albums (paginated)
 
     func loadAlbumsIfNeeded() async {
-        // Retry when empty unless a request is already in flight, so a transient
+        // Retry when empty (unless a request is already in flight), so a transient
         // failure (e.g. a network timeout) doesn't blank the grid until relaunch.
         guard albums.isEmpty else { return }
-        if case .loading = albumsState { return }
         await loadMoreAlbums()
     }
 
     func loadMoreAlbums() async {
-        guard !albumsExhausted else { return }
-        if case .loading = albumsState { return }
+        guard !albumsExhausted, !albumsState.isLoading else { return }
         let request = albumRequest
         albumsState = .loading
         do {
-            let page = try await client.list(albumPageEndpoint(), of: Album.self)
+            let page = try await client.list(albumPage(of: albumSortType, size: Self.pageSize, offset: albumOffset),
+                                             of: Album.self)
             guard request == albumRequest else { return }
             albums.append(contentsOf: page)
             albumOffset += page.count
@@ -165,18 +169,16 @@ final class LibraryModel {
         (try? await client.list(endpoint, of: Element.self)) ?? []
     }
 
-    /// The next page for the current sort/filter combination. Filters are
-    /// list *types* in the API, so an active filter takes over from the sort.
-    private func albumPageEndpoint() -> Endpoint {
+    /// Albums in the current filter, or else of `type`. Filters are list
+    /// *types* in the API, so an active one takes over from the sort.
+    func albumPage(of type: String, size: Int, offset: Int = 0) -> Endpoint {
         switch albumFilter {
         case .none:
-            return .albumList2(type: albumSortType, size: Self.pageSize, offset: albumOffset)
+            .albumList2(type: type, size: size, offset: offset)
         case let .genre(name):
-            return .albumList2(type: "byGenre", size: Self.pageSize, offset: albumOffset,
-                               genre: name)
+            .albumList2(type: "byGenre", size: size, offset: offset, genre: name)
         case let .years(from, through):
-            return .albumList2(type: "byYear", size: Self.pageSize, offset: albumOffset,
-                               fromYear: from, toYear: through)
+            .albumList2(type: "byYear", size: size, offset: offset, fromYear: from, toYear: through)
         }
     }
 
@@ -205,8 +207,7 @@ final class LibraryModel {
     // MARK: - Artists
 
     func loadArtistsIfNeeded() async {
-        guard artists.isEmpty else { return }
-        if case .loading = artistsState { return }
+        guard artists.isEmpty, !artistsState.isLoading else { return }
         await load("artist", into: \.artistsState) { () async throws(SubsonicError) in
             artists = try await client.list(.artists, of: ArtistIndex.self)
                 .flatMap { $0.artist ?? [] }
@@ -241,10 +242,6 @@ final class LibraryModel {
     /// Loaded once: someone without stars would otherwise refetch on every
     /// appearance.
     private(set) var starredState: Load<Void> = .idle
-    private var starredLoaded: Bool {
-        if case .loaded = starredState { return true }
-        return false
-    }
 
     func loadStarredIfNeeded() async {
         switch starredState {
@@ -268,7 +265,7 @@ final class LibraryModel {
             return true
         } catch {
             // What was loaded before stays.
-            if request == epoch, !starredLoaded { starredState = .failed(error.userMessage) }
+            if request == epoch, !starredState.isLoaded { starredState = .failed(error.userMessage) }
             return false
         }
     }
@@ -298,12 +295,12 @@ final class LibraryModel {
     /// starred list is loaded > the row's own (possibly stale) flag before it.
     func isStarred(_ song: Song) -> Bool {
         if let pending = starOverrides[song.id] { return pending }
-        return starredLoaded ? starredSongIDs.contains(song.id) : song.isStarred
+        return starredState.isLoaded ? starredSongIDs.contains(song.id) : song.isStarred
     }
 
     func isStarred(album: Album) -> Bool {
         if let pending = albumStarOverrides[album.id] { return pending }
-        return starredLoaded ? starredAlbums.contains { $0.id == album.id } : album.isStarred
+        return starredState.isLoaded ? starredAlbums.contains { $0.id == album.id } : album.isStarred
     }
 
     /// Changes whenever any star display state can change. Value-type views
@@ -311,7 +308,7 @@ final class LibraryModel {
     /// re-renders them even though rows read stars through a closure.
     var starSignature: Int {
         var hasher = Hasher()
-        hasher.combine(starredLoaded)
+        hasher.combine(starredState.isLoaded)
         hasher.combine(starredSongIDs)
         hasher.combine(starOverrides)
         return hasher.finalize()
@@ -345,21 +342,13 @@ final class LibraryModel {
         await loadStarredIfNeeded()
         await setStarred(!isStarred(song), songIds: [song.id])
     }
-
-    /// Fire a best-effort mutation, then refresh the affected collection —
-    /// the shared shape of the playlist CRUD writes. Internal so
-    /// LibraryModel+Playlists can send through it.
-    func mutate(_ endpoint: Endpoint, thenReload reload: () async -> Void) async {
-        _ = try? await client.sendStatus(endpoint)
-        await reload()
-    }
 }
 
 // MARK: - Home shelves
 
 extension LibraryModel {
     func loadHomeIfNeeded() async {
-        if case .loaded = homeState { return }
+        guard !homeState.isLoaded else { return }
         await reloadHome()
     }
 
@@ -367,7 +356,7 @@ extension LibraryModel {
     /// server with music, so they decide whether loading worked; another group
     /// the server can't provide stays empty (the view hides it).
     func reloadHome() async {
-        if case .loading = homeState { return }
+        guard !homeState.isLoading else { return }
         let request = epoch
         homeState = .loading
         async let recent = albumList(type: "recent")
@@ -384,7 +373,7 @@ extension LibraryModel {
         let others = await (recent, frequent, random)
         // Another server or account by now.
         guard request == epoch else { return }
-        if case .loaded = result {
+        if result.isLoaded {
             homeNewest = newest
             (homeRecent, homeFrequent, homeRandom) = others
         }

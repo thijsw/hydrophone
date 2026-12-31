@@ -29,12 +29,14 @@ final class PlayerModel {
     var shuffle: Bool = false {
         didSet {
             guard oldValue != shuffle else { return }
+            if shuffle { unshuffledOrder = queue }
             rebuildUpcoming()
             syncSuccessor()
         }
     }
 
-    /// Canonical (unshuffled) order, used to restore order when shuffle is off.
+    /// The order to go back to when shuffle is switched off. Without shuffle
+    /// it's the queue's own, and this doesn't matter.
     @ObservationIgnored private var unshuffledOrder: [Song] = []
     /// Tracks given to the engine. Internal so tests can echo tokens back
     /// like the engine does.
@@ -168,19 +170,11 @@ final class PlayerModel {
         syncSuccessor()
     }
 
-    /// Keep the canonical order in step with a mid-queue insert. With
-    /// shuffle off the queue *is* the canonical order; with shuffle on, slot
-    /// the new tracks right after the current song — blindly appending would
-    /// banish a just-"Play Next"ed track to the end when shuffle turns off.
-    private func syncUnshuffledOrder(inserting tracks: [Song]) {
-        if !shuffle {
-            unshuffledOrder = queue
-        } else if let current = currentTrack,
-                  let anchor = unshuffledOrder.firstIndex(of: current) {
-            unshuffledOrder.insert(contentsOf: tracks, at: anchor + 1)
-        } else {
-            unshuffledOrder.append(contentsOf: tracks)
-        }
+    /// Right after the current song there, too: at the end, a song added with
+    /// Play Next would move away when shuffle is switched off.
+    private func insertInOriginalOrder(_ tracks: [Song]) {
+        let anchor = currentTrack.flatMap(unshuffledOrder.firstIndex(of:)) ?? unshuffledOrder.count - 1
+        unshuffledOrder.insert(contentsOf: tracks, at: anchor + 1)
     }
 
     // MARK: - Queue editing (Up Next)
@@ -206,7 +200,7 @@ final class PlayerModel {
         let clamped = min(max(index, 0), queue.count)
         queue.insert(contentsOf: tracks, at: clamped)
         remapPositions { $0 >= clamped ? $0 + tracks.count : $0 }
-        syncUnshuffledOrder(inserting: tracks)
+        insertInOriginalOrder(tracks)
         syncSuccessor()
     }
 
@@ -249,7 +243,6 @@ final class PlayerModel {
         unshuffledOrder = []
         clearPlayback()
     }
-
 }
 
 // MARK: - Transport & internal transitions
@@ -416,7 +409,6 @@ extension PlayerModel {
         let ranks = Dictionary(unshuffledOrder.enumerated().map { ($1.id, $0) }, uniquingKeysWith: min)
         return songs.sorted { ranks[$0.id, default: 0] < ranks[$1.id, default: 0] }
     }
-
 }
 
 // MARK: - Event loop & Now Playing

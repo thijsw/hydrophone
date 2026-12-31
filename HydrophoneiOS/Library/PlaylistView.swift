@@ -16,10 +16,7 @@ struct PlaylistView: View {
 
     /// The library's entry knows about a new name first.
     private var name: String { library.playlists.first { $0.id == listed.id }?.name ?? listed.name }
-    private var loaded: Playlist? {
-        if case let .loaded(playlist) = state { playlist } else { nil }
-    }
-    private var songs: [Song] { loaded?.entry ?? [] }
+    private var songs: [Song] { state.value?.entry ?? [] }
 
     var body: some View {
         List {
@@ -132,13 +129,13 @@ struct PlaylistView: View {
             state = .loaded(try await library.playlist(id: listed.id))
         } catch {
             // What's shown already beats an error.
-            if loaded == nil, !Task.isCancelled { state = .failed(error.userMessage) }
+            if !state.isLoaded, !Task.isCancelled { state = .failed(error.userMessage) }
         }
     }
 
     /// Show the change right away; the server's word follows.
     private func edit(_ change: (inout [Song]) -> Void, save: @escaping ([Song]) async -> Void) {
-        guard var playlist = loaded else { return }
+        guard var playlist = state.value else { return }
         var songs = songs
         change(&songs)
         playlist.entry = songs
@@ -205,8 +202,7 @@ private struct AddSongsView: View {
             Task { await library.addToPlaylist(id: playlist.id, songIds: [song.id]) }
         } label: {
             HStack(spacing: 12) {
-                ArtworkView(coverArt: song.coverArt, cacheKey: song.artworkKey, size: 44, cornerRadius: 5,
-                            title: song.album ?? song.title)
+                ArtworkView(song: song, size: 44, cornerRadius: 5)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(song.title).font(.geist(16)).foregroundStyle(.ink)
                     Text(song.artistAndAlbum).font(.geist(13)).foregroundStyle(.ink2)

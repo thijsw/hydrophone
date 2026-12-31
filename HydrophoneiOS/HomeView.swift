@@ -73,8 +73,7 @@ struct HomeView: View {
 
     private func row(_ album: Album) -> some View {
         HStack(spacing: 12) {
-            ArtworkView(coverArt: album.coverArt, cacheKey: album.artworkKey, size: 44, cornerRadius: 5,
-                        title: album.name)
+            ArtworkView(album: album, size: 44, cornerRadius: 5)
             VStack(alignment: .leading, spacing: 1) {
                 Text(album.name).font(.geist(16)).foregroundStyle(.ink)
                 Text(album.artist ?? "—").font(.geist(13)).foregroundStyle(.ink2)

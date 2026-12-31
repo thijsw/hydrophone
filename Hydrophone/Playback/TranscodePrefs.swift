@@ -1,8 +1,8 @@
 import Foundation
 
 /// What the server should send: the original file (no format), or a conversion.
-/// Kept in the UserDefaults that `ConnectionModel` writes, too; the playback
-/// service reads them as each stream starts.
+/// Kept in the UserDefaults, where the Mac's Settings write them directly; the
+/// playback service reads them as each stream starts.
 struct TranscodePrefs: Sendable, Hashable {
     var format: String?
     var maxBitRate: Int?

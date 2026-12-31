@@ -4,7 +4,7 @@ import Foundation
 
 extension LibraryModel {
     func songs(forAlbum id: String) async -> [Song] {
-        (try? await client.object(.album(id: id), as: Album.self))?.song ?? []
+        await album(id: id)?.song ?? []
     }
 
     /// The songs of several albums, album by album in the order given.
@@ -27,6 +27,12 @@ extension LibraryModel {
 
     func albums(forArtist id: String) async throws(SubsonicError) -> [Album] {
         try await client.object(.artist(id: id), as: Artist.self).album ?? []
+    }
+
+    /// The artist's other albums, for the bottom of an album's page.
+    func albums(besides album: Album) async -> [Album] {
+        guard let artistId = album.artistId else { return [] }
+        return ((try? await albums(forArtist: artistId)) ?? []).filter { $0.id != album.id }
     }
 }
 
@@ -53,18 +59,8 @@ extension LibraryModel {
     /// filter. Without one the server randomizes; genre/year are list types
     /// with no random order, so sample a large filtered page client-side.
     func randomAlbums(count: Int = 12) async -> [Album] {
-        let endpoint: Endpoint
-        switch albumFilter {
-        case .none:
-            endpoint = .albumList2(type: "random", size: count, offset: 0)
-        case let .genre(name):
-            endpoint = .albumList2(type: "byGenre", size: 200, offset: 0, genre: name)
-        case let .years(from, through):
-            endpoint = .albumList2(type: "byYear", size: 200, offset: 0,
-                                   fromYear: from, toYear: through)
-        }
-        let albums: [Album] = await fetchList(endpoint)
-        if case .none = albumFilter { return albums }
-        return Array(albums.shuffled().prefix(count))
+        let isFiltered = albumFilter != .none
+        let albums: [Album] = await fetchList(albumPage(of: "random", size: isFiltered ? 200 : count))
+        return isFiltered ? Array(albums.shuffled().prefix(count)) : albums
     }
 }

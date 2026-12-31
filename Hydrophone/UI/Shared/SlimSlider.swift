@@ -1,9 +1,8 @@
 import SwiftUI
 
 /// A thin slider for the scrubber and the volume; on the Mac its thumb appears
-/// on hover.
-/// Dragging updates `value`; `onEditingChanged(false)`
-/// fires on release so the scrubber can seek once rather than continuously.
+/// on hover. Dragging updates `value`; `onEditingChanged(false)` fires on release,
+/// so the scrubber can seek once rather than continuously.
 struct SlimSlider: View {
     @Binding var value: Double
     var range: ClosedRange<Double> = 0...1

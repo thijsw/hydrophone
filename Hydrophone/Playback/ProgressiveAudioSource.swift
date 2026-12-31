@@ -9,6 +9,12 @@ private final class InputFlag: @unchecked Sendable {
     var raised = false
 }
 
+/// Hands a decoded buffer to the player, which uses it exactly once: unchecked
+/// Sendable is safe.
+struct SendablePCMBuffer: @unchecked Sendable {
+    let buffer: AVAudioPCMBuffer
+}
+
 /// Progressive streaming decoder: parses incoming compressed bytes with Audio File
 /// Stream Services and converts packets to PCM, emitting `AVAudioPCMBuffer`s as
 /// they're produced.
@@ -16,7 +22,8 @@ private final class InputFlag: @unchecked Sendable {
 /// Used only from within the `PlaybackService` actor: `parse(_:)`/`finish()` are
 /// called on the actor, and the AudioFileStream C callbacks fire synchronously
 /// inside `parse`, so all mutable state is touched on a single executor.
-final class ProgressiveAudioSource: AudioStreamSource {
+final class ProgressiveAudioSource {
+    /// Decoded PCM in playback order; finishes when the input ends.
     let buffers: AsyncStream<SendablePCMBuffer>
     private let continuation: AsyncStream<SendablePCMBuffer>.Continuation
 

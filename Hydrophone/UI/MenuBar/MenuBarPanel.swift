@@ -12,9 +12,7 @@ struct MenuBarPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                ArtworkView(coverArt: player.currentTrack?.coverArt, cacheKey: player.currentTrack?.artworkKey,
-                            size: 56, cornerRadius: 6, placeholderSymbol: "waveform",
-                            title: player.currentTrack.map { $0.album ?? $0.title })
+                ArtworkView(song: player.currentTrack, size: 56, cornerRadius: 6, placeholderSymbol: "waveform")
                 CurrentTrackText().frame(maxWidth: .infinity, alignment: .leading)
                 if let song = player.currentTrack, let format = song.formatLabel {
                     Badge(text: format, isHiRes: song.isHiRes).fixedSize()
@@ -23,10 +21,10 @@ struct MenuBarPanel: View {
             ScrubberBar().padding(.top, 12)
             TransportCluster().padding(.top, 8).padding(.bottom, 12)
             if !player.upNext.isEmpty {
-                line
+                Hairline()
                 upNext
             }
-            line.padding(.bottom, 6)
+            Hairline().padding(.bottom, 6)
             PanelRow(title: "Open Hydrophone", note: "⌘0") {
                 openWindow(id: "main")
                 NSApp.activate()
@@ -40,8 +38,6 @@ struct MenuBarPanel: View {
         .frame(width: 320)
         .task(id: QueueClock.id(of: player)) { await clock.follow(player) }
     }
-
-    private var line: some View { Rectangle().fill(.hairline).frame(height: 1) }
 
     private var upNext: some View {
         let times = clock.times(for: player.upNext)

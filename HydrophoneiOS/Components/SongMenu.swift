@@ -60,30 +60,3 @@ struct AddToPlaylistMenu: View {
         }
     }
 }
-
-extension View {
-    /// Asks for a name and makes a playlist, with `songs` in it.
-    func newPlaylistPrompt(isPresented: Binding<Bool>, songs: [Song] = []) -> some View {
-        modifier(NewPlaylistPrompt(isPresented: isPresented, songs: songs))
-    }
-}
-
-private struct NewPlaylistPrompt: ViewModifier {
-    @Binding var isPresented: Bool
-    let songs: [Song]
-    @State private var name = ""
-    @Environment(LibraryModel.self) private var library
-
-    func body(content: Content) -> some View {
-        content.alert("New Playlist", isPresented: $isPresented) {
-            TextField("Name", text: $name)
-            Button("Create") {
-                let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                self.name = ""
-                guard !name.isEmpty else { return }
-                Task { await library.createPlaylist(name: name, songIds: songs.map(\.id)) }
-            }
-            Button("Cancel", role: .cancel) { name = "" }
-        }
-    }
-}

@@ -29,6 +29,7 @@ struct TrackTableView: View {
     /// Show every row at once, for a table inside a scrolling page.
     var fitsContent = false
 
+    @Environment(AppModel.self) private var app
     @Environment(MixModel.self) private var mixes
     @Environment(LibraryModel.self) private var library
     @Environment(PlayerModel.self) private var player
@@ -36,8 +37,7 @@ struct TrackTableView: View {
 
     @State private var selection = Set<Int>()
     @State private var showNewPlaylist = false
-    @State private var newPlaylistName = ""
-    @State private var pendingSongIds: [String] = []
+    @State private var newPlaylistSongs: [Song] = []
     /// Track shown in the "Get Info" sheet (nil = none).
     @State private var infoSong: Song?
 
@@ -68,19 +68,7 @@ struct TrackTableView: View {
         .sheet(item: $infoSong) { song in
             TrackInfoView(song: song)
         }
-        .alert("New Playlist", isPresented: $showNewPlaylist) {
-            TextField("Name", text: $newPlaylistName)
-            Button("Create") {
-                let name = newPlaylistName.trimmingCharacters(in: .whitespacesAndNewlines)
-                let ids = pendingSongIds
-                guard !name.isEmpty else { return }
-                Task { await library.createPlaylist(name: name, songIds: ids) }
-                newPlaylistName = ""
-            }
-            Button("Cancel", role: .cancel) { newPlaylistName = "" }
-        } message: {
-            Text("Enter a name for the new playlist.")
-        }
+        .newPlaylistPrompt(isPresented: $showNewPlaylist, songs: newPlaylistSongs)
     }
 
     private func buildMenu(_ displayed: [Song], _ indices: IndexSet) -> NSMenu {
@@ -118,8 +106,7 @@ struct TrackTableView: View {
         let addSub = NSMenu()
         addSub.autoenablesItems = false
         addSub.addItem(ClosureMenuItem(title: "New Playlist…") {
-            pendingSongIds = chosen.map(\.id)
-            newPlaylistName = ""
+            newPlaylistSongs = chosen
             showNewPlaylist = true
         })
         if !library.playlists.isEmpty {
@@ -143,13 +130,7 @@ struct TrackTableView: View {
         })
         menu.addItem(ClosureMenuItem(title: "Get Info") { infoSong = song })
         if let albumId = song.albumId {
-            menu.addItem(ClosureMenuItem(title: "Go to Album") {
-                Task {
-                    if let album = await library.album(id: albumId) {
-                        navigator.openAlbum(album)
-                    }
-                }
-            })
+            menu.addItem(ClosureMenuItem(title: "Go to Album") { app.openAlbum(id: albumId) })
         }
         if let artistId = song.artistId {
             menu.addItem(ClosureMenuItem(title: "Go to Artist") {

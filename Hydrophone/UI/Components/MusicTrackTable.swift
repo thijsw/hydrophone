@@ -206,9 +206,7 @@ struct MusicTrackTable: NSViewRepresentable {
 
         func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? {
             guard let index = trackIndex(atRow: row),
-                  let data = try? JSONEncoder().encode(DraggedTrack(songId: displayed[index].id,
-                                                                    index: index,
-                                                                    song: displayed[index]))
+                  let data = try? JSONEncoder().encode(DraggedTrack(song: displayed[index], index: index))
             else { return nil }
             let item = NSPasteboardItem()
             item.setData(data, forType: NSPasteboard.PasteboardType(UTType.json.identifier))
@@ -228,9 +226,6 @@ struct MusicTrackTable: NSViewRepresentable {
             case "number" where song.id == parent.nowPlayingID:
                 // The # column doubles as the now-playing column.
                 return indicatorCell(for: song)
-            case "quality":
-                guard let label = song.formatLabel else { return NSTableCellView() }
-                return QualityBadgeCell(text: label, isHiRes: song.isHiRes)
             case "star":
                 return starCell(for: song, trackIndex: index)
             default:
@@ -239,7 +234,7 @@ struct MusicTrackTable: NSViewRepresentable {
         }
 
         /// VoiceOver reads a row's cells, not the row view that draws the header.
-        @MainActor private func spokenHeader(atRow row: Int) -> NSView? {
+        private func spokenHeader(atRow row: Int) -> NSView? {
             guard case let .header(header) = rows[row] else { return nil }
             let cell = NSTableCellView()
             cell.setAccessibilityElement(true)
@@ -249,11 +244,11 @@ struct MusicTrackTable: NSViewRepresentable {
             return cell
         }
 
-        @MainActor private func indicatorCell(for song: Song) -> NSTableCellView {
+        private func indicatorCell(for song: Song) -> NSTableCellView {
             song.id == parent.nowPlayingID ? NowPlayingIndicatorCell(isPlaying: parent.isPlaying) : NSTableCellView()
         }
 
-        @MainActor private func starCell(for song: Song, trackIndex: Int) -> NSTableCellView {
+        private func starCell(for song: Song, trackIndex: Int) -> NSTableCellView {
             let cell = NSTableCellView()
             let btn = NSButton()
             btn.isBordered = false
@@ -274,24 +269,17 @@ struct MusicTrackTable: NSViewRepresentable {
             return cell
         }
 
-        @MainActor private func textCell(id: String, song: Song) -> NSTableCellView {
+        private func textCell(id: String, song: Song) -> NSTableCellView {
             let column = TrackColumn(rawValue: id)
-            let label = NSTextField(labelWithString: column?.text(of: song) ?? "")
-            label.lineBreakMode = .byTruncatingTail
-            label.translatesAutoresizingMaskIntoConstraints = false
+            let (font, color): (NSFont, NSColor) = switch column {
+            case .title: (.geist(13), song.id == parent.nowPlayingID ? Palette.pulse : Palette.ink)
+            case .number, .year, .plays, .time: (.geistMono(12), Palette.ink3)
+            case .quality: (.geistMono(11), song.isHiRes ? Palette.hiRes : Palette.ink3)
+            default: (.geist(13), Palette.ink2)
+            }
+            let label = NSTextField(label: column?.text(of: song) ?? "", font: font, color: color)
             let cell = NSTableCellView()
             cell.textField = label
-            switch column {
-            case .title:
-                label.font = .geist(13)
-                label.textColor = song.id == parent.nowPlayingID ? Palette.pulse : Palette.ink
-            case .number, .year, .plays, .time:
-                label.font = .geistMono(12)
-                label.textColor = Palette.ink3
-            default:
-                label.font = .geist(13)
-                label.textColor = Palette.ink2
-            }
             label.alignment = column?.alignment ?? .left
             cell.addSubview(label)
             let inset = TrackTableMetrics.cellInset

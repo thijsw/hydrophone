@@ -107,8 +107,7 @@ private struct HomeAlbumRow: View {
     var body: some View {
         Button { navigator.openAlbum(album) } label: {
             HStack(spacing: 12) {
-                ArtworkView(coverArt: album.coverArt, cacheKey: album.artworkKey,
-                            size: 36, cornerRadius: 4, title: album.name)
+                ArtworkView(album: album, size: 36, cornerRadius: 4)
                 Text(album.name).font(.geist(13, .medium)).foregroundStyle(.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(album.artist ?? "—").font(.geist(13)).foregroundStyle(.ink2)

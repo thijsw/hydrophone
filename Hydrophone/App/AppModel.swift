@@ -35,7 +35,12 @@ final class AppModel {
 
     /// Open the current track's album in the main window.
     func showCurrentAlbum() {
-        guard let id = player.currentTrack?.albumId else { return }
+        openAlbum(id: player.currentTrack?.albumId)
+    }
+
+    /// For where only a song is at hand, which has no more than its album's id.
+    func openAlbum(id: Album.ID?) {
+        guard let id else { return }
         Task { if let album = await library.album(id: id) { navigator.openAlbum(album) } }
     }
 
@@ -67,9 +72,7 @@ final class AppModel {
         case let .album(album): navigator.openAlbum(album)
         case let .artist(artist): navigator.openArtist(artist)
         case let .playlist(playlist): navigator.open(.playlist(id: playlist.id))
-        case let .song(song):
-            guard let id = song.albumId else { return }
-            Task { if let album = await library.album(id: id) { navigator.openAlbum(album) } }
+        case let .song(song): openAlbum(id: song.albumId)
         case .command: break
         }
     }

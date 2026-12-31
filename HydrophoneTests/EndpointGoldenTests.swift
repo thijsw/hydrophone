@@ -97,26 +97,27 @@ struct EndpointGoldenTests {
     }
 
     @Test func updatePlaylistAllParams() {
-        #expect(Endpoint.updatePlaylist(id: "p1", name: "New", comment: "note",
-                                        isPublic: false, songIdsToAdd: ["x", "y"],
+        #expect(Endpoint.updatePlaylist(id: "p1", name: "New", songIdsToAdd: ["x", "y"],
                                         songIndexesToRemove: [2, 0]).queryItems == [
-            q("playlistId", "p1"), q("name", "New"), q("comment", "note"),
-            q("public", "false"),
+            q("playlistId", "p1"), q("name", "New"),
             q("songIdToAdd", "x"), q("songIdToAdd", "y"),
             q("songIndexToRemove", "2"), q("songIndexToRemove", "0")
         ])
-        #expect(Endpoint.updatePlaylist(id: "p1", isPublic: true).queryItems == [
-            q("playlistId", "p1"), q("public", "true")
+    }
+
+    @Test func media() {
+        #expect(Endpoint.stream(id: "s1", format: nil, maxBitRate: nil, timeOffset: nil).queryItems == [q("id", "s1")])
+        #expect(Endpoint.stream(id: "s1", format: "mp3", maxBitRate: 192, timeOffset: 30).queryItems == [
+            q("id", "s1"), q("format", "mp3"), q("maxBitRate", "192"), q("timeOffset", "30")
         ])
+        #expect(Endpoint.coverArt(id: "al-1", size: 320).queryItems == [q("id", "al-1"), q("size", "320")])
     }
 
     @Test func starAllKinds() {
         #expect(Endpoint.star(id: "s1", starred: true).method == "star")
         #expect(Endpoint.star(id: "s1", starred: true).queryItems == [q("id", "s1")])
         #expect(Endpoint.star(id: "al-1", kind: .album, starred: true).queryItems == [q("albumId", "al-1")])
-        #expect(Endpoint.star(id: "ar-1", kind: .artist, starred: true).queryItems == [q("artistId", "ar-1")])
         #expect(Endpoint.star(id: "s1", starred: false).method == "unstar")
         #expect(Endpoint.star(id: "al-1", kind: .album, starred: false).queryItems == [q("albumId", "al-1")])
-        #expect(Endpoint.star(id: "ar-1", kind: .artist, starred: false).queryItems == [q("artistId", "ar-1")])
     }
 }

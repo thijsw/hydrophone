@@ -14,15 +14,12 @@ struct AlbumView: View {
     @State private var isTitleHidden = false
     @State private var isAddingPlaylist = false
 
-    private var songs: [Song] {
-        if case let .loaded(album) = detail { album.song ?? [] } else { [] }
-    }
+    private var songs: [Song] { detail.value?.song ?? [] }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                ArtworkView(coverArt: album.coverArt, cacheKey: album.artworkKey, size: 232, cornerRadius: 12,
-                            title: album.name)
+                ArtworkView(album: album, size: 232, cornerRadius: 12)
                     .shadow(color: .black.opacity(0.35), radius: 20, y: 12)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 4).padding(.bottom, 20)
@@ -45,10 +42,7 @@ struct AlbumView: View {
             withAnimation { tint = color.map { Color(platform: $0) } }
         }
         .task { await load() }
-        .task {
-            guard let artist = album.artistId else { return }
-            otherAlbums = ((try? await library.albums(forArtist: artist)) ?? []).filter { $0.id != album.id }
-        }
+        .task { otherAlbums = await library.albums(besides: album) }
         .task { await library.loadStarredIfNeeded() }
     }
 

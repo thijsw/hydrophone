@@ -7,8 +7,7 @@ import Foundation
 extension PlayerModel {
     /// Defaults to on; the Settings → Playback toggle stores the same key.
     private var scrobblingEnabled: Bool {
-        UserDefaults.standard.object(forKey: "scrobbleEnabled") == nil
-            || UserDefaults.standard.bool(forKey: "scrobbleEnabled")
+        UserDefaults.standard.bool(forKey: "scrobbleEnabled", default: true)
     }
 
     /// A track just became current: report "now playing" (submission=false)

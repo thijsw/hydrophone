@@ -2,20 +2,8 @@ import Testing
 import Foundation
 @testable import Hydrophone
 
-/// Regression test for `ArtworkCache`. `clientBox` was declared `weak`, so the
-/// inline `ClientBox(client)` Session assigned had no other owner and
-/// deallocated immediately — leaving `clientBox` nil and artwork never loading.
 @MainActor
 struct ArtworkCacheTests {
-    @Test func clientBoxIsRetained() {
-        let creds = ServerCredentials(baseURL: URL(string: "https://example.com")!,
-                                      username: "u", secret: "s", authMethod: .tokenSalt)
-        let client = SubsonicClient(credentials: InMemoryCredentialStore(creds))
-
-        ArtworkCache.shared.clientBox = ClientBox(client)
-        #expect(ArtworkCache.shared.clientBox != nil)
-    }
-
     /// Songs of one album must share a cache identity (servers hand each song
     /// its own coverArt id for the same image), and that identity must match
     /// the album's — so the album page, hero and queue all reuse one download.

@@ -13,8 +13,7 @@ struct AlbumTile: View {
         Button { navigator.openAlbum(album) } label: {
             VStack(alignment: .leading, spacing: 6) {
                 GeometryReader { geo in
-                    ArtworkView(coverArt: album.coverArt, cacheKey: album.artworkKey,
-                                size: geo.size.width, cornerRadius: 8, title: album.name)
+                    ArtworkView(album: album, size: geo.size.width, cornerRadius: 8)
                 }
                 .aspectRatio(1, contentMode: .fit)
                 VStack(alignment: .leading, spacing: 2) {

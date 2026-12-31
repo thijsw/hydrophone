@@ -28,9 +28,9 @@ struct QuickSearchView: View {
             }
             .padding(.horizontal, 20)
             .frame(height: 56)
-            line
+            Hairline()
             results.frame(maxHeight: 430)
-            line
+            Hairline()
             HStack(spacing: 20) {
                 hint("↩ play")
                 hint("⌥↩ play next")
@@ -49,8 +49,6 @@ struct QuickSearchView: View {
         .accessibilityLabel("Quick Search")
         .accessibilityAddTraits(.isModal)
     }
-
-    private var line: some View { Rectangle().fill(.hairline).frame(height: 1) }
 
     private func hint(_ text: String) -> some View {
         Text(text).font(.geistMono(11)).foregroundStyle(.ink2).fixedSize()
@@ -128,11 +126,9 @@ struct QuickSearchView: View {
     private func cover(of item: QuickSearch.Item) -> some View {
         switch item {
         case let .album(album):
-            ArtworkView(coverArt: album.coverArt, cacheKey: album.artworkKey, size: 32, cornerRadius: 4,
-                        title: album.name)
+            ArtworkView(album: album, size: 32, cornerRadius: 4)
         case let .song(song):
-            ArtworkView(coverArt: song.coverArt, cacheKey: song.artworkKey, size: 32, cornerRadius: 4,
-                        title: song.album ?? song.title)
+            ArtworkView(song: song, size: 32, cornerRadius: 4)
         case let .artist(artist):
             ArtworkView(coverArt: artist.coverArt, size: 32, cornerRadius: 16, title: artist.name)
         case let .playlist(playlist):
@@ -154,14 +150,11 @@ struct QuickSearchView: View {
     }
 
     private func note(on item: QuickSearch.Item) -> String? {
-        func count(_ number: Int?, _ noun: String) -> String? {
-            number.map { "\($0) \(noun)\($0 == 1 ? "" : "s")" }
-        }
-        return switch item {
-        case let .album(album): count(album.songCount, "song")
+        switch item {
+        case let .album(album): album.songCount.map(songCount)
         case let .song(song): formatTime(song.duration)
-        case let .artist(artist): count(artist.albumCount, "album")
-        case let .playlist(playlist): count(playlist.songCount, "song")
+        case let .artist(artist): artist.albumCount.map(albumCount)
+        case let .playlist(playlist): playlist.songCount.map(songCount)
         case let .command(command): command.shortcut?.label
         }
     }

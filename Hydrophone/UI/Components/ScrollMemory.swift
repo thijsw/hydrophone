@@ -3,9 +3,9 @@ import SwiftUI
 extension Binding where Value == String? {
     /// Bridges a scroll id kept in the user defaults under `key` to the
     /// optional binding `.scrollPosition(id:)` wants. Not `@AppStorage`: that
-    /// redraws the page each time another row reaches the top. Views persist scroll (not `@State`)
-    /// when opening an album replaces them in the detail column, so Back can
-    /// land on the same spot.
+    /// redraws the page each time another row reaches the top. Nor `@State`:
+    /// opening an album replaces the view, and Back should land on the same
+    /// spot.
     ///
     /// The stored id is a **one-shot restore target, not a live mirror**:
     /// `get` serves it only until the first user scroll writes back
@@ -13,9 +13,8 @@ extension Binding where Value == String? {
     /// `.scrollPosition` re-asserts whatever target its binding reports each
     /// time the view updates — mid-scroll that re-assertion snaps the
     /// current top item flush to the anchor, a visible ~half-row skip once
-    /// per scroll settle (window-width dependent; present since scroll
-    /// persistence shipped 2026-07-18, diagnosed 2026-07-29). A nil target
-    /// re-asserts nothing, so consuming the restore makes the snap
+    /// per scroll settle, at some window widths. A nil target re-asserts
+    /// nothing, so consuming the restore makes the snap
     /// impossible while writes keep recording for the next restore.
     ///
     /// Rules shared by every adopter:

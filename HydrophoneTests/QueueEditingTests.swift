@@ -89,6 +89,16 @@ struct QueueEditingTests {
         #expect(player.queue.map(\.id) == ["1", "9", "2", "3"])
     }
 
+    /// Shuffling and back used to forget how the queue had been rearranged.
+    @Test func reorderingSurvivesShuffleRoundTrip() {
+        let player = PlayerModel()
+        player.play(tracks: songs(["1", "2", "3", "4"]), startAt: 0)
+        player.moveQueue(from: IndexSet(integer: 3), to: 1)
+        player.shuffle = true
+        player.shuffle = false
+        #expect(player.queue.map(\.id) == ["1", "4", "2", "3"])
+    }
+
     @Test func clearUpNextTrimsAfterCurrent() {
         let player = PlayerModel()
         player.play(tracks: songs(["1", "2", "3", "4"]), startAt: 1)

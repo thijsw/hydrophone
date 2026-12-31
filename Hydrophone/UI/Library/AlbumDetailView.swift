@@ -22,7 +22,7 @@ struct AlbumDetailView: View {
         .navigationTitle(album.name)
         .task(id: album.id) {
             (tracks, discSubtitles, otherAlbums) = ([], [:], [])
-            async let others = moreAlbums()
+            async let others = library.albums(besides: album)
             // One getAlbum fetch supplies both the tracks and the disc
             // subtitles (multi-disc headers). A cancelled fetch (album
             // switched underneath) resolves nil — don't clobber with empty.
@@ -75,11 +75,6 @@ struct AlbumDetailView: View {
     }
 
     // MARK: - More by the artist
-
-    private func moreAlbums() async -> [Album] {
-        guard let artistId = album.artistId else { return [] }
-        return ((try? await library.albums(forArtist: artistId)) ?? []).filter { $0.id != album.id }
-    }
 
     private var moreByArtist: some View {
         VStack(alignment: .leading, spacing: 14) {

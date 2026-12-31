@@ -36,8 +36,7 @@ struct SongRow: View {
                         }
                         .frame(minWidth: 22)
                     case .cover:
-                        ArtworkView(coverArt: song.coverArt, cacheKey: song.artworkKey, size: 44, cornerRadius: 5,
-                                    title: song.album ?? song.title)
+                        ArtworkView(song: song, size: 44, cornerRadius: 5)
                     }
                     VStack(alignment: .leading, spacing: 1) {
                         Text(song.title).font(.geist(16)).foregroundStyle(isCurrent ? .pulse : .ink)

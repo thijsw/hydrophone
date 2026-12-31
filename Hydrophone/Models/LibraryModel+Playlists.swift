@@ -35,30 +35,33 @@ extension LibraryModel {
     }
 
     func deletePlaylist(id: String) async {
-        await mutate(.deletePlaylist(id: id)) { await reloadPlaylists() }
+        await send(.deletePlaylist(id: id))
     }
 
     func renamePlaylist(id: String, to name: String) async {
-        await mutate(.updatePlaylist(id: id, name: name)) { await reloadPlaylists() }
+        await send(.updatePlaylist(id: id, name: name))
     }
 
     func addToPlaylist(id: String, songIds: [String]) async {
         guard !songIds.isEmpty else { return }
-        await mutate(.updatePlaylist(id: id, songIdsToAdd: songIds)) { await reloadPlaylists() }
+        await send(.updatePlaylist(id: id, songIdsToAdd: songIds))
     }
 
     func removeFromPlaylist(id: String, indexes: [Int]) async {
         guard !indexes.isEmpty else { return }
-        await mutate(.updatePlaylist(id: id, songIndexesToRemove: indexes)) { await reloadPlaylists() }
+        await send(.updatePlaylist(id: id, songIndexesToRemove: indexes))
     }
 
     /// Reorder by replacing the playlist's contents with `songIds` in the new
     /// order — `updatePlaylist` can only append, so the full-replace form of
     /// `createPlaylist` is the canonical reorder mechanism.
     func reorderPlaylist(id: String, name: String, songIds: [String]) async {
-        await mutate(.createPlaylist(name: name, playlistId: id, songIds: songIds)) {
-            await reloadPlaylists()
-        }
+        await send(.createPlaylist(name: name, playlistId: id, songIds: songIds))
     }
 
+    /// Best effort: the list shows what the server made of it.
+    private func send(_ edit: Endpoint) async {
+        _ = try? await client.sendStatus(edit)
+        await reloadPlaylists()
+    }
 }

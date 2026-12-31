@@ -1,6 +1,6 @@
 import Foundation
 
-/// Sidebar selection, grouped iTunes-style into Library and Playlists.
+/// What the sidebar can select.
 enum SidebarSelection: Hashable {
     case home
     case albums
@@ -10,8 +10,7 @@ enum SidebarSelection: Hashable {
     case playlist(id: String)
 }
 
-/// String coding so the selection can be persisted with `@SceneStorage` for
-/// window state restoration.
+/// As a string, for the user defaults (see `Navigator`).
 extension SidebarSelection: RawRepresentable {
     init?(rawValue: String) {
         switch rawValue {

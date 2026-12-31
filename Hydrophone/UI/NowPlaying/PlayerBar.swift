@@ -20,7 +20,7 @@ struct PlayerBar: View {
         .padding(.horizontal, 16)
         .frame(height: 72)
         .background(.raised)
-        .overlay(alignment: .top) { Rectangle().fill(.hairline).frame(height: 1) }
+        .overlay(alignment: .top) { Hairline() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Player")
     }
@@ -35,8 +35,7 @@ private struct CurrentTrackLabel: View {
         if let song = player.currentTrack {
             HStack(spacing: 12) {
                 Button { app.showCurrentAlbum() } label: {
-                    ArtworkView(coverArt: song.coverArt, cacheKey: song.artworkKey,
-                                size: 48, cornerRadius: 4, title: song.album ?? song.title)
+                    ArtworkView(song: song, size: 48, cornerRadius: 4)
                 }
                 .buttonStyle(.plain)
                 .help("Show Album in Library")

@@ -78,6 +78,12 @@ final class NowPlayingCenter {
         info[MPMediaItemPropertyTitle] = track.title
         info[MPMediaItemPropertyArtist] = track.artist ?? ""
         info[MPMediaItemPropertyAlbumTitle] = track.album ?? ""
+        publish(info, position: position, duration: duration, state: state)
+    }
+
+    private func publish(_ base: [String: Any], position: TimeInterval, duration: TimeInterval,
+                         state: PlaybackState) {
+        var info = base
         info[MPMediaItemPropertyPlaybackDuration] = duration
         info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = position
         info[MPNowPlayingInfoPropertyPlaybackRate] = state == .playing ? 1.0 : 0.0
@@ -97,13 +103,8 @@ final class NowPlayingCenter {
     /// tick, but almost never has to cross into the system's media daemon.
     func updateProgress(position: TimeInterval, duration: TimeInterval, state: PlaybackState) {
         guard needsUpdate(position: position, duration: duration, state: state),
-              var info = infoCenter.nowPlayingInfo else { return }
-        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = position
-        info[MPMediaItemPropertyPlaybackDuration] = duration
-        info[MPNowPlayingInfoPropertyPlaybackRate] = state == .playing ? 1.0 : 0.0
-        infoCenter.nowPlayingInfo = info
-        infoCenter.playbackState = mpPlaybackState(state)
-        published = Published(position: position, duration: duration, state: state)
+              let info = infoCenter.nowPlayingInfo else { return }
+        publish(info, position: position, duration: duration, state: state)
     }
 
     func updateArtwork(_ image: PlatformImage?) {
@@ -125,9 +126,8 @@ final class NowPlayingCenter {
 
     private func mpPlaybackState(_ state: PlaybackState) -> MPNowPlayingPlaybackState {
         switch state {
-        case .playing: return .playing
+        case .playing, .buffering: return .playing
         case .paused: return .paused
-        case .buffering: return .playing
         case .stopped: return .stopped
         }
     }

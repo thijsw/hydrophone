@@ -64,11 +64,10 @@ actor SubsonicClient {
         try await sendStatus(.ping)
     }
 
-    /// Test a candidate set of credentials without persisting them. Used by the
-    /// Settings "Test Connection" button.
+    /// Try credentials without keeping them, for the sign-in form.
     func testConnection(_ candidate: ServerCredentials) async throws(SubsonicError) -> ServerInfo {
         let request = try buildRequest(for: .ping, using: candidate)
-        let wrapper: SubsonicResponseWrapper<EmptyBody> = try await execute(request, method: "ping")
+        let wrapper: SubsonicResponseWrapper<EmptyBody> = try await execute(request)
         return wrapper.response.info
     }
 
@@ -76,23 +75,17 @@ actor SubsonicClient {
     /// transcoding settings (format/maxBitRate) when provided.
     func streamURL(songId: String, format: String? = nil, maxBitRate: Int? = nil,
                    timeOffset: Int? = nil) throws(SubsonicError) -> URL {
-        var items: [URLQueryItem] = [.init(name: "id", value: songId)]
-        if let format { items.append(.init(name: "format", value: format)) }
-        if let maxBitRate { items.append(.init(name: "maxBitRate", value: String(maxBitRate))) }
-        if let timeOffset { items.append(.init(name: "timeOffset", value: String(timeOffset))) }
-        return try authedURL("stream", items)
+        try authedURL(.stream(id: songId, format: format, maxBitRate: maxBitRate, timeOffset: timeOffset))
     }
 
     /// Builds an authenticated cover-art URL for the given id at a target size.
     func coverArtURL(id: String, size: Int? = nil) throws(SubsonicError) -> URL {
-        var items: [URLQueryItem] = [.init(name: "id", value: id)]
-        if let size { items.append(.init(name: "size", value: String(size))) }
-        return try authedURL("getCoverArt", items)
+        try authedURL(.coverArt(id: id, size: size))
     }
 
-    private func authedURL(_ method: String, _ items: [URLQueryItem]) throws(SubsonicError) -> URL {
+    private func authedURL(_ endpoint: Endpoint) throws(SubsonicError) -> URL {
         guard let creds = credentials.load() else { throw SubsonicError.notConfigured }
-        return try url(for: Endpoint(method, items), using: creds)
+        return try url(for: endpoint, using: creds)
     }
 
     // MARK: - Request execution
@@ -102,10 +95,9 @@ actor SubsonicClient {
     ) async throws(SubsonicError) -> SubsonicResponseWrapper<Body> {
         guard let creds = credentials.load() else { throw SubsonicError.notConfigured }
         if endpoint.usesFormPost, await supportsFormPost(using: creds) {
-            return try await execute(try formPostRequest(for: endpoint, using: creds),
-                                     method: endpoint.method)
+            return try await execute(try formPostRequest(for: endpoint, using: creds))
         }
-        return try await execute(try buildRequest(for: endpoint, using: creds), method: endpoint.method)
+        return try await execute(try buildRequest(for: endpoint, using: creds))
     }
 
     private func supportsFormPost(using creds: ServerCredentials) async -> Bool {
@@ -124,7 +116,7 @@ actor SubsonicClient {
     }
 
     private func execute<Body: Decodable & Sendable>(
-        _ request: URLRequest, method: String
+        _ request: URLRequest
     ) async throws(SubsonicError) -> SubsonicResponseWrapper<Body> {
         let data: Data
         let response: URLResponse
@@ -153,8 +145,7 @@ actor SubsonicClient {
 
     private func buildRequest(for endpoint: Endpoint,
                               using creds: ServerCredentials) throws(SubsonicError) -> URLRequest {
-        let finalURL = try url(for: endpoint, using: creds)
-        var request = URLRequest(url: finalURL)
+        var request = URLRequest(url: try url(for: endpoint, using: creds))
         request.httpMethod = "GET"
         request.timeoutInterval = 30
         return request
@@ -165,17 +156,13 @@ actor SubsonicClient {
     /// huge parameter lists stay out of the URL.
     func formPostRequest(for endpoint: Endpoint,
                          using creds: ServerCredentials) throws(SubsonicError) -> URLRequest {
-        guard var components = URLComponents(url: creds.baseURL, resolvingAgainstBaseURL: false) else {
-            throw SubsonicError.invalidURL
-        }
-        components.path = Self.restPath(basePath: components.path, method: endpoint.method)
-        guard let url = components.url else { throw SubsonicError.invalidURL }
+        guard let url = try components(for: endpoint, using: creds).url else { throw SubsonicError.invalidURL }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = 30
         request.setValue("application/x-www-form-urlencoded; charset=utf-8",
                          forHTTPHeaderField: "Content-Type")
-        request.httpBody = Self.formBody(items: commonItems + authItems(for: creds) + endpoint.queryItems)
+        request.httpBody = Self.formBody(items: queryItems(for: endpoint, using: creds))
         return request
     }
 
@@ -190,18 +177,25 @@ actor SubsonicClient {
     }
 
     private func url(for endpoint: Endpoint, using creds: ServerCredentials) throws(SubsonicError) -> URL {
-        guard var components = URLComponents(url: creds.baseURL, resolvingAgainstBaseURL: false) else {
-            throw SubsonicError.invalidURL
-        }
-        components.path = Self.restPath(basePath: components.path, method: endpoint.method)
-        components.queryItems = commonItems + authItems(for: creds) + endpoint.queryItems
+        var components = try components(for: endpoint, using: creds)
+        components.queryItems = queryItems(for: endpoint, using: creds)
         guard let url = components.url else { throw SubsonicError.invalidURL }
         return url
     }
 
-    private static func restPath(basePath: String, method: String) -> String {
-        let base = basePath.hasSuffix("/") ? String(basePath.dropLast()) : basePath
-        return base + "/rest/" + method + ".view"
+    /// The endpoint's address, without its parameters.
+    private func components(for endpoint: Endpoint,
+                            using creds: ServerCredentials) throws(SubsonicError) -> URLComponents {
+        guard var components = URLComponents(url: creds.baseURL, resolvingAgainstBaseURL: false) else {
+            throw SubsonicError.invalidURL
+        }
+        if components.path.hasSuffix("/") { components.path.removeLast() }
+        components.path += "/rest/" + endpoint.method + ".view"
+        return components
+    }
+
+    private func queryItems(for endpoint: Endpoint, using creds: ServerCredentials) -> [URLQueryItem] {
+        commonItems + authItems(for: creds) + endpoint.queryItems
     }
 
     private let commonItems: [URLQueryItem] = [

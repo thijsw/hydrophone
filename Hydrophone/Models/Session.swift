@@ -48,7 +48,7 @@ final class Session {
 
         // Give the shared artwork cache access to the authenticated client, and
         // scope it to the current server so artwork never mixes across servers.
-        ArtworkCache.shared.clientBox = ClientBox(client)
+        ArtworkCache.shared.client = client
         ArtworkCache.shared.setServer(baseURL: credentials.load()?.baseURL)
 
         // Bring back the last session's queue (paused; never interrupts).
