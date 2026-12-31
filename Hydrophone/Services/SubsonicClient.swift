@@ -140,7 +140,7 @@ actor SubsonicClient {
         do {
             wrapper = try decoder.decode(SubsonicResponseWrapper<Body>.self, from: data)
         } catch {
-            throw SubsonicError.decoding(error.localizedDescription)
+            throw response.mimeType == "text/html" ? SubsonicError.webPage : .decoding(error.localizedDescription)
         }
         if wrapper.response.info.status != "ok" {
             let err = wrapper.response.error
