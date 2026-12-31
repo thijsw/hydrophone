@@ -13,7 +13,7 @@ struct SearchLoader<Content: View>: View {
     var body: some View {
         Group {
             switch state {
-            case .idle, .loading: ProgressView()
+            case .idle, .loading: LoadingIndicator()
             case let .loaded(results) where results.isEmpty: ContentUnavailableView.search(text: query)
             case let .loaded(results): content(results)
             case let .failed(message):

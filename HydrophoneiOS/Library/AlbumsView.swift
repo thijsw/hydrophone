@@ -27,7 +27,7 @@ struct AlbumsView: View {
                 }
                 switch library.albumsState {
                 case .idle, .loaded: EmptyView()
-                case .loading: ProgressView()
+                case .loading: LoadingIndicator()
                 case let .failed(message):
                     LoadFailedView(title: "Can’t Load Albums", message: message) {
                         Task { await library.loadMoreAlbums() }
@@ -38,7 +38,7 @@ struct AlbumsView: View {
         }
         .background(.page)
         .navigationTitle("Albums")
-        .task {
+        .task(id: library.catalog) {
             await library.loadAlbumsIfNeeded()
             await library.loadGenresIfNeeded()   // feeds the filter menu
         }

@@ -7,9 +7,11 @@ struct RootView: View {
 
     var body: some View {
         content
+            // Above the tabs and the small player.
+            .showsNotices(inset: 128)
             .sheet(isPresented: $router.isPlayerOpen) { NowPlayingView() }
             .environment(router)
-            .alert("Can't Play Song", isPresented: Binding(
+            .alert("Can’t Play Song", isPresented: Binding(
                 get: { player.lastError != nil },
                 set: { if !$0 { player.clearError() } }
             )) {

@@ -27,13 +27,13 @@ extension LibraryModel {
         case .idle, .failed: break
         }
         songsState = .loading
-        let epoch = epoch
+        let request = catalog
         Task {
             var pages = SongPages()
             var outcome: Load<Void> = .loaded(())
             do throws(SubsonicError) {
                 while pages.append(try await songPage(from: pages.received)) {
-                    guard epoch == self.epoch else { return }
+                    guard request == catalog else { return }
                     songsReceived = pages.songs.count
                     // The first page shows at once and the rest together:
                     // sorting the table for every page would make it stutter.
@@ -50,7 +50,7 @@ extension LibraryModel {
                 if isSample { outcome = .loaded(()) }
                 _ = pages.append(sample)
             }
-            guard epoch == self.epoch else { return }
+            guard request == catalog else { return }
             songs = pages.songs
             songsAreSample = isSample
             songsState = outcome

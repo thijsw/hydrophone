@@ -11,23 +11,35 @@ struct AlbumDetailView: View {
     @State private var otherAlbums: [Album] = []
     @State private var isLoading = true
     @State private var isComplete = false
+    @State private var hasFailed = false
+    /// Bumped to load again.
+    @State private var attempt = 0
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 header
-                TrackTableView(tracks: tracks, columns: columns, sortAutosaveKey: "album",
-                               discHeaders: discSubtitles, fitsContent: true)
+                if hasFailed {
+                    LoadFailedView(title: "Can’t Load Album", message: "The server didn’t send its songs.") {
+                        attempt += 1
+                    }
+                    .frame(maxWidth: .infinity).padding(.top, 40)
+                } else {
+                    TrackTableView(tracks: tracks, columns: columns, sortAutosaveKey: "album",
+                                   discHeaders: discSubtitles, fitsContent: true)
+                }
                 if !otherAlbums.isEmpty { moreByArtist }
             }
         }
         .appears(when: isComplete)
         .navigationTitle(album.name)
-        .task {
+        .task(id: attempt) {
             async let others = library.albums(besides: album)
             // One getAlbum fetch supplies both the tracks and the disc
             // subtitles (multi-disc headers).
             let detail = await library.album(id: album.id)
+            if Task.isCancelled { return }
+            hasFailed = detail == nil
             tracks = detail?.song ?? []
             discSubtitles = detail?.discSubtitles ?? [:]
             isLoading = false

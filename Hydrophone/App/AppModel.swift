@@ -41,7 +41,12 @@ final class AppModel {
     /// For where only a song is at hand, which has no more than its album's id.
     func openAlbum(id: Album.ID?) {
         guard let id else { return }
-        Task { if let album = await library.album(id: id) { navigator.openAlbum(album) } }
+        Task {
+            guard let album = await library.album(id: id) else {
+                return library.notices.fail("Can’t open the album", "The server didn’t send it.")
+            }
+            navigator.openAlbum(album)
+        }
     }
 
     /// Do what was asked of an item in quick search. False if that item can't.
@@ -59,9 +64,8 @@ final class AppModel {
                 return list.firstIndex { $0.id == song.id } ?? 0
             }
         case .playNext, .enqueue:
-            Task {
-                let songs = if case let .song(song) = item { [song] } else { await songs(of: item) }
-                if action == .playNext { player.playNext(songs) } else { player.enqueue(songs) }
+            mixes.queue(next: action == .playNext) { [self] in
+                if case let .song(song) = item { [song] } else { await songs(of: item) }
             }
         }
         return true

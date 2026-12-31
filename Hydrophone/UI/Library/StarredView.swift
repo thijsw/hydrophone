@@ -11,7 +11,7 @@ struct StarredView: View {
                 page
             } else {
                 switch library.starredState {
-                case .idle, .loading: ProgressView()
+                case .idle, .loading: LoadingIndicator()
                 case .loaded:
                     ContentUnavailableView("Nothing Starred", systemImage: "star",
                                            description: Text("Songs and albums you star will appear here."))
@@ -50,6 +50,8 @@ struct StarredView: View {
     }
 
     private var summary: String {
-        "\(albumCount(library.starredAlbums.count)) · \(trackSummary(library.starredSongs))"
+        [library.starredAlbums.isEmpty ? nil : albumCount(library.starredAlbums.count),
+         library.starredSongs.isEmpty ? nil : trackSummary(library.starredSongs)]
+            .compactMap(\.self).joined(separator: " · ")
     }
 }

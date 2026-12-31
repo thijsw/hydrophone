@@ -36,7 +36,7 @@ struct SongsView: View {
             }
         } else {
             switch library.songsState {
-            case .idle, .loading: ProgressView()
+            case .idle, .loading: LoadingIndicator()
             case .loaded: ContentUnavailableView("No Songs", systemImage: "music.note")
             case let .failed(message):
                 LoadFailedView(title: "Can’t Load Songs", message: message) { library.loadSongsIfNeeded() }

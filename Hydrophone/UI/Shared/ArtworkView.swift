@@ -18,6 +18,8 @@ struct ArtworkView: View {
     @State private var image: PlatformImage?
     /// The lookup finished without a cover (as opposed to still loading).
     @State private var isMissing = false
+    /// It took a while, so it fades in instead of popping up.
+    @State private var isLate = false
 
     init(coverArt: String?, cacheKey: String? = nil, size: CGFloat, cornerRadius: CGFloat = 6,
          placeholderSymbol: String = "music.note", title: String? = nil) {
@@ -79,6 +81,7 @@ struct ArtworkView: View {
                     }
             }
         }
+        .animation(isLate ? .easeOut(duration: 0.2) : nil, value: image != nil)
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         // Keyed on the fetch size as well as the id: views measured by
@@ -88,9 +91,12 @@ struct ArtworkView: View {
             // Show a cached variant for this identity at once (nil here clears
             // stale art when the identity changes), then upgrade to the
             // fetched size (keep the variant if the fetch fails).
+            isLate = false
             image = ArtworkCache.shared.cachedVariant(key: cacheKey ?? coverArt)
+            let start = ContinuousClock.now
             if let exact = await ArtworkCache.shared.image(coverArt: coverArt, cacheKey: cacheKey,
                                                            size: fetchPixels) {
+                isLate = start.duration(to: .now) > .milliseconds(100)
                 image = exact
             }
             isMissing = image == nil

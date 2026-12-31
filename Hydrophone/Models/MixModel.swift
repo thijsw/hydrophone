@@ -18,7 +18,7 @@ final class MixModel {
     private(set) var isPreparing = false
 
     /// Fetch tracks and play them. One at a time, so an impatient second click
-    /// can't stack another mix on the first; an empty mix changes nothing.
+    /// can't stack another mix on the first.
     /// `inOrder` switches shuffle off, for mixes whose order is the point.
     func play(inOrder: Bool = true, _ fetch: @escaping () async -> [Song],
               from start: @escaping ([Song]) -> Int = { _ in 0 }) {
@@ -27,10 +27,24 @@ final class MixModel {
         Task {
             defer { isPreparing = false }
             let tracks = await fetch()
-            guard !tracks.isEmpty else { return }
+            guard !tracks.isEmpty else { return sayNothingCame() }
             if inOrder { player.shuffle = false }
             player.play(tracks: tracks, startAt: start(tracks))
         }
+    }
+
+    /// Fetch tracks and put them in the queue: after the current song, or at the
+    /// end.
+    func queue(next: Bool, _ fetch: @escaping () async -> [Song]) {
+        Task {
+            let tracks = await fetch()
+            guard !tracks.isEmpty else { return sayNothingCame() }
+            if next { player.playNext(tracks) } else { player.enqueue(tracks) }
+        }
+    }
+
+    private func sayNothingCame() {
+        library.notices.fail("Can’t play this", "The server didn’t send any songs.")
     }
 
     /// Controls → Shuffle Library: a big random sample of the whole library.

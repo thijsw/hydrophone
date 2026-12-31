@@ -46,7 +46,7 @@ struct AlbumsView: View {
 
                 switch library.albumsState {
                 case .idle, .loaded: EmptyView()
-                case .loading: ProgressView().padding()
+                case .loading: LoadingIndicator().padding()
                 case let .failed(message):
                     LoadFailedView(title: "Can’t Load Albums", message: message) {
                         Task { await library.loadMoreAlbums() }
@@ -58,7 +58,7 @@ struct AlbumsView: View {
         .navigationTitle("Albums")
         .onChange(of: library.albumFilter) { UserDefaults.standard.removeObject(forKey: Self.scrollKey) }
         .onChange(of: library.albumSortType) { UserDefaults.standard.removeObject(forKey: Self.scrollKey) }
-        .task {
+        .task(id: library.catalog) {
             await library.loadAlbumsIfNeeded()
             await library.loadGenresIfNeeded()   // feeds the filter menu
         }

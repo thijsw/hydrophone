@@ -28,8 +28,8 @@ struct SongsView: View {
         .background(.page)
         .navigationTitle("Songs")
         .sheet(isPresented: $isFiltering) { SongFilterView() }
-        .task { library.loadSongsIfNeeded() }
-        .task(id: Listing(count: library.songs.count, epoch: library.epoch, order: order,
+        .task(id: library.catalog) { library.loadSongsIfNeeded() }
+        .task(id: Listing(count: library.songs.count, catalog: library.catalog, order: order,
                           filter: library.songFilter)) {
             shown = await arrange(library.songs, by: library.songFilter, order: order)
         }
@@ -37,7 +37,7 @@ struct SongsView: View {
 
     /// What the list depends on.
     private struct Listing: Equatable {
-        let count: Int, epoch: Int, order: TrackColumn, filter: SongFilter
+        let count: Int, catalog: Int, order: TrackColumn, filter: SongFilter
     }
 
     /// Off the main thread, which would stutter on a large library.
@@ -70,7 +70,7 @@ struct SongsView: View {
         switch library.songsState {
         case .idle, .loading:
             HStack(spacing: 10) {
-                ProgressView()
+                LoadingIndicator()
                 if library.songsReceived > 0 { note("\(songCount(library.songsReceived)) so far") }
             }
             .frame(maxWidth: .infinity).padding(.vertical, 24)

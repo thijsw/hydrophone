@@ -43,7 +43,7 @@ private struct CurrentTrackLabel: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
-                        Text(song.title).font(.geist(13)).foregroundStyle(.ink)
+                        Text(song.title).font(.geist(13)).foregroundStyle(.ink).help(song.title)
                         if let format = song.formatLabel {
                             Badge(text: format, isHiRes: song.isHiRes, isSmall: true).fixedSize()
                         }
@@ -118,6 +118,7 @@ private struct VolumeControl: View {
         HStack(spacing: 6) {
             Button { player.toggleMute() } label: {
                 Image(systemName: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                    .contentTransition(.symbolEffect(.replace))
                     .font(.system(size: 12)).foregroundStyle(.ink2)
                     .frame(width: 18, height: 16)
                     .contentShape(Rectangle())
@@ -140,7 +141,9 @@ struct StarButton: View {
     private var label: String { isStarred ? "Unstar" : "Star" }
 
     var body: some View {
-        Button(action: action) { Label(label, systemImage: isStarred ? "star.fill" : "star") }
+        Button(action: action) {
+            Label(label, systemImage: isStarred ? "star.fill" : "star").contentTransition(.symbolEffect(.replace))
+        }
             .buttonStyle(IconButtonStyle())
             .help(label)
     }

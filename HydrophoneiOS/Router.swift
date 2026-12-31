@@ -43,7 +43,12 @@ final class Router {
     /// A song knows just its album's id.
     func showAlbum(of song: Song, in library: LibraryModel) {
         guard let id = song.albumId else { return }
-        Task { if let album = await library.album(id: id) { show(album) } }
+        Task {
+            guard let album = await library.album(id: id) else {
+                return library.notices.fail("Can’t open the album", "The server didn’t send it.")
+            }
+            show(album)
+        }
     }
 
     func showArtist(of song: Song) {

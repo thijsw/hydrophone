@@ -114,7 +114,7 @@ struct AlbumView: View {
 
     @ViewBuilder private var songList: some View {
         switch detail {
-        case .idle, .loading: ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+        case .idle, .loading: LoadingIndicator().frame(maxWidth: .infinity).padding(.top, 40)
         case let .failed(message):
             LoadFailedView(title: "Can’t Load Album", message: message) { Task { await load() } }
         case let .loaded(loaded):

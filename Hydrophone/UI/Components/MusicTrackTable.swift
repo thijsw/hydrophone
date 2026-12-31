@@ -278,6 +278,8 @@ struct MusicTrackTable: NSViewRepresentable {
             default: (.geist(13), Palette.ink2)
             }
             let label = NSTextField(label: column?.text(of: song) ?? "", font: font, color: color)
+            // Pointing at a name that's cut off shows all of it.
+            label.allowsExpansionToolTips = true
             let cell = NSTableCellView()
             cell.textField = label
             label.alignment = column?.alignment ?? .left

@@ -9,7 +9,7 @@ struct StarredView: View {
             LazyVStack(alignment: .leading, spacing: 28) {
                 if library.starredSongs.isEmpty, library.starredAlbums.isEmpty {
                     switch library.starredState {
-                    case .idle, .loading: ProgressView().frame(maxWidth: .infinity).padding(.top, 120)
+                    case .idle, .loading: LoadingIndicator().frame(maxWidth: .infinity).padding(.top, 120)
                     case .loaded:
                         ContentUnavailableView("Nothing Starred", systemImage: "star",
                                                description: Text("Songs and albums you star will appear here."))

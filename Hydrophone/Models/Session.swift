@@ -25,19 +25,24 @@ final class Session {
     init() {
         let credentials = launchCredentialStore()
         let client = SubsonicClient(credentials: credentials)
+        let notices = Notices()
         self.credentials = credentials
         self.client = client
         playback = PlaybackService(client: client)
-        connection = ConnectionModel(client: client, credentials: credentials)
-        library = LibraryModel(client: client)
+        connection = ConnectionModel(client: client, credentials: credentials, notices: notices)
+        library = LibraryModel(client: client, notices: notices)
         // Both best-effort: a failed scrobble or save never surfaces.
-        player = PlayerModel(playback: playback, nowPlaying: NowPlayingCenter(), scrobbler: { id, submission in
+        player = PlayerModel(playback: playback, nowPlaying: NowPlayingCenter(), notices: notices,
+                             scrobbler: { id, submission in
             _ = try? await client.sendStatus(.scrobble(id: id, submission: submission))
         }, queueStore: { snapshot in
             _ = try? await client.sendStatus(.savePlayQueue(
                 ids: snapshot.songIds, current: snapshot.currentId, positionMs: snapshot.positionMs))
         })
         mixes = MixModel(library: library, player: player)
+
+        player.remember(in: .standard)
+        connection.onScanFinished = { [weak library] in await library?.refresh() }
 
         // Another server or account: nothing loaded or queued exists there.
         connection.onAccountChange = { [weak self] in

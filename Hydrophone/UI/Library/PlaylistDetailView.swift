@@ -15,7 +15,7 @@ struct PlaylistDetailView: View {
     var body: some View {
         Group {
             switch state {
-            case .idle, .loading: ProgressView()
+            case .idle, .loading: LoadingIndicator()
             case let .loaded(playlist): page(playlist)
             case let .failed(message):
                 LoadFailedView(title: "Can’t Load Playlist", message: message) {

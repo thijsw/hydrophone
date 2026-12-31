@@ -22,7 +22,7 @@ struct PlaylistView: View {
         List {
             heading.plainRow()
             switch state {
-            case .idle, .loading: ProgressView().frame(maxWidth: .infinity).padding(.top, 40).plainRow()
+            case .idle, .loading: LoadingIndicator().frame(maxWidth: .infinity).padding(.top, 40).plainRow()
             case let .failed(message):
                 LoadFailedView(title: "Can’t Load Playlist", message: message) {
                     state = .loading
@@ -199,7 +199,9 @@ private struct AddSongsView: View {
         let isAdded = added.contains(song.id)
         return Button {
             added.insert(song.id)
-            Task { await library.addToPlaylist(id: playlist.id, songIds: [song.id]) }
+            Task {
+                if await !library.addToPlaylist(id: playlist.id, songIds: [song.id]) { added.remove(song.id) }
+            }
         } label: {
             HStack(spacing: 12) {
                 ArtworkView(song: song, size: 44, cornerRadius: 5)

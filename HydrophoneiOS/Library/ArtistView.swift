@@ -22,7 +22,7 @@ struct ArtistView: View {
                     if page.areTopSongsSettled {
                         music
                     } else {
-                        ProgressView().frame(maxWidth: .infinity)
+                        LoadingIndicator().frame(maxWidth: .infinity)
                     }
                 }
                 .padding(.top, hasBio ? 0 : 10)
@@ -102,7 +102,7 @@ struct ArtistView: View {
 
     @ViewBuilder private var albumsSection: some View {
         switch page.albumsState {
-        case .idle, .loading: ProgressView().frame(maxWidth: .infinity)
+        case .idle, .loading: LoadingIndicator().frame(maxWidth: .infinity)
         case let .failed(message):
             LoadFailedView(title: "Can’t Load Albums", message: message) {
                 attempt += 1
