@@ -25,6 +25,11 @@ struct HomeResumeCard: View {
     private var recent: Album? { library.homeRecent.first { $0.id != player.currentTrack?.albumId } }
 
     var body: some View {
+        // Not the album first and then the queue.
+        card.appears(when: !player.isRestoring)
+    }
+
+    @ViewBuilder private var card: some View {
         if let song = waiting {
             HomeCard(coverArt: song.coverArt, cacheKey: song.artworkKey, cover: song.album ?? song.title,
                      eyebrow: "Pick up where you left off", title: song.title,

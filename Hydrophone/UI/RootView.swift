@@ -171,7 +171,7 @@ struct RootView: View {
     private var detail: some View {
         // An opened album covers the current section or search.
         if let album = navigator.album {
-            AlbumDetailView(album: album)
+            AlbumDetailView(album: album).id(album.id)
         } else if !searchText.isEmpty {
             SearchResultsView(query: searchText)
         } else {

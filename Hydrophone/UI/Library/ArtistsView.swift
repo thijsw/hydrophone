@@ -124,24 +124,39 @@ struct ArtistDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
+            VStack(alignment: .leading, spacing: 16) {
                 header.padding(.horizontal, 24)
-                if !page.topSongs.isEmpty {
-                    SongsSection(title: "Top Songs", tracks: page.topSongs, columns: [.title, .album, .plays, .time])
-                }
-                albumsSection
-                if let similar = page.info?.similarArtist, !similar.isEmpty {
-                    Shelf(title: "Similar Artists") {
-                        ForEach(similar) { ArtistTile(artist: $0) }
+                VStack(alignment: .leading, spacing: 32) {
+                    bio.padding(.horizontal, 24)
+                    if page.areTopSongsSettled {
+                        music
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
                     }
                 }
+                .padding(.top, hasBio ? 0 : 16)
+                .appears(when: page.isComplete)
             }
             .padding(.vertical, 24)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .scrollPosition(id: scrollBinding, anchor: .top)
+        // Asked for before the albums are there, it scrolls to the wrong place.
+        .scrollPosition(id: page.areTopSongsSettled && page.albumsState.isLoaded ? scrollBinding : .constant(nil),
+                        anchor: .top)
         .task(id: attempt) {
             await page.load(artist, from: library)
+        }
+    }
+
+    @ViewBuilder private var music: some View {
+        if !page.topSongs.isEmpty {
+            SongsSection(title: "Top Songs", tracks: page.topSongs, columns: [.title, .album, .plays, .time])
+        }
+        albumsSection
+        if !page.albumsState.isLoading, let similar = page.info?.similarArtist, !similar.isEmpty {
+            Shelf(title: "Similar Artists") {
+                ForEach(similar) { ArtistTile(artist: $0) }
+            }
         }
     }
 
@@ -169,18 +184,15 @@ struct ArtistDetailView: View {
     // MARK: - Header
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 24) {
-                    portrait
-                    titleAndButtons
-                }
-                VStack(alignment: .leading, spacing: 16) {
-                    portrait
-                    titleAndButtons
-                }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 24) {
+                portrait
+                titleAndButtons
             }
-            bio
+            VStack(alignment: .leading, spacing: 16) {
+                portrait
+                titleAndButtons
+            }
         }
     }
 
@@ -191,7 +203,8 @@ struct ArtistDetailView: View {
     private var titleAndButtons: some View {
         VStack(alignment: .leading, spacing: 10) {
             PageTitle(artist.name)
-            if !albums.isEmpty { Text(page.summary).font(.geistMono(12)).foregroundStyle(.ink2) }
+            Text(page.summary).font(.geistMono(12)).foregroundStyle(.ink2)
+                .opacity(albums.isEmpty ? 0 : 1)
             HStack(spacing: 8) {
                 Button("Play", systemImage: "play.fill") { mixes.play(albums: albums) }
                     .buttonStyle(PillButtonStyle(kind: .filled))
@@ -205,6 +218,9 @@ struct ArtistDetailView: View {
             .disabled(mixes.isPreparing)
         }
     }
+
+    /// Or room for one that's still to come.
+    private var hasBio: Bool { !page.isInfoLoaded || page.info?.plainBiography != nil }
 
     @ViewBuilder private var bio: some View {
         if let text = page.info?.plainBiography {
@@ -220,6 +236,9 @@ struct ArtistDetailView: View {
             }
             .buttonStyle(.plain)
             .help(bioExpanded ? "Show less" : "Read the full biography")
+        } else if !page.isInfoLoaded {
+            // Room for what's likely to come.
+            Text(" \n \n ").font(.geist(13)).lineSpacing(3).hidden()
         }
     }
 }

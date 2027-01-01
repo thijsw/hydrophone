@@ -37,7 +37,7 @@ struct SidebarView: View {
                 }
 
                 Section {
-                    if library.playlists.isEmpty {
+                    if library.arePlaylistsLoaded, library.playlists.isEmpty {
                         Text("No playlists")
                             .foregroundStyle(.secondary)
                             .font(.callout)

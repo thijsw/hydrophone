@@ -15,20 +15,18 @@ struct ArtistView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 18) {
                 heading
-                if !page.topSongs.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        SectionTitle("Top Songs")
-                        SongList(songs: page.topSongs, subtitle: \.album, detail: { $0.playCount.map(playCount) })
+                VStack(alignment: .leading, spacing: 28) {
+                    bio
+                    if page.areTopSongsSettled {
+                        music
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity)
                     }
                 }
-                albumsSection
-                if let similar = page.info?.similarArtist, !similar.isEmpty {
-                    Shelf(title: "Similar Artists") {
-                        ForEach(similar) { ArtistTile(artist: $0) }
-                    }
-                }
+                .padding(.top, hasBio ? 0 : 10)
+                .appears(when: page.isComplete)
             }
             .pageMargins().padding(.top, 4).padding(.bottom, 24)
         }
@@ -51,9 +49,8 @@ struct ArtistView: View {
                     Text(artist.name).font(.geist(32, .medium)).kerning(-0.6).foregroundStyle(.ink)
                         .lineLimit(3).minimumScaleFactor(0.6)
                         .accessibilityAddTraits(.isHeader)
-                    if !albums.isEmpty {
-                        Text(page.summary).font(.geistMono(13)).foregroundStyle(.ink2)
-                    }
+                    Text(page.summary).font(.geistMono(13)).foregroundStyle(.ink2)
+                        .opacity(albums.isEmpty ? 0 : 1)
                 }
             }
             HStack(spacing: 8) {
@@ -68,13 +65,37 @@ struct ArtistView: View {
             .disabled(mixes.isPreparing)
             .lineLimit(1)
             .dynamicTypeSize(...DynamicTypeSize.large)
-            if let bio = page.info?.plainBiography {
-                Button { withAnimation { isBioExpanded.toggle() } } label: {
-                    Text(bio).font(.geist(15)).lineSpacing(3).foregroundStyle(.ink2)
-                        .lineLimit(isBioExpanded ? nil : 3)
-                        .multilineTextAlignment(.leading)
-                }
-                .buttonStyle(.plain)
+        }
+    }
+
+    /// Or room for one that's still to come.
+    private var hasBio: Bool { !page.isInfoLoaded || page.info?.plainBiography != nil }
+
+    @ViewBuilder private var bio: some View {
+        if let text = page.info?.plainBiography {
+            Button { withAnimation { isBioExpanded.toggle() } } label: {
+                Text(text).font(.geist(15)).lineSpacing(3).foregroundStyle(.ink2)
+                    .lineLimit(isBioExpanded ? nil : 3)
+                    .multilineTextAlignment(.leading)
+            }
+            .buttonStyle(.plain)
+        } else if !page.isInfoLoaded {
+            // Room for what's likely to come.
+            Text(" \n \n ").font(.geist(15)).lineSpacing(3).hidden()
+        }
+    }
+
+    @ViewBuilder private var music: some View {
+        if !page.topSongs.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                SectionTitle("Top Songs")
+                SongList(songs: page.topSongs, subtitle: \.album, detail: { $0.playCount.map(playCount) })
+            }
+        }
+        albumsSection
+        if !page.albumsState.isLoading, let similar = page.info?.similarArtist, !similar.isEmpty {
+            Shelf(title: "Similar Artists") {
+                ForEach(similar) { ArtistTile(artist: $0) }
             }
         }
     }

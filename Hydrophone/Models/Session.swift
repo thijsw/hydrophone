@@ -59,6 +59,8 @@ final class Session {
     /// paused at the saved playhead. Silently does nothing when no server is
     /// configured, the server has no saved queue, or playback already started.
     private func restorePlayQueue() async {
+        player.isRestoring = true
+        defer { player.isRestoring = false }
         guard await client.isConfigured,
               let saved = try? await client.object(.playQueue, as: PlayQueue.self),
               let entries = saved.entry, !entries.isEmpty else { return }

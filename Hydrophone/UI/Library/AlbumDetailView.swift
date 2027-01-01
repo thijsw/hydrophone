@@ -9,6 +9,8 @@ struct AlbumDetailView: View {
     @State private var tracks: [Song] = []
     @State private var discSubtitles: [Int: String] = [:]
     @State private var otherAlbums: [Album] = []
+    @State private var isLoading = true
+    @State private var isComplete = false
 
     var body: some View {
         ScrollView {
@@ -19,20 +21,18 @@ struct AlbumDetailView: View {
                 if !otherAlbums.isEmpty { moreByArtist }
             }
         }
+        .appears(when: isComplete)
         .navigationTitle(album.name)
-        .task(id: album.id) {
-            (tracks, discSubtitles, otherAlbums) = ([], [:], [])
+        .task {
             async let others = library.albums(besides: album)
             // One getAlbum fetch supplies both the tracks and the disc
-            // subtitles (multi-disc headers). A cancelled fetch (album
-            // switched underneath) resolves nil — don't clobber with empty.
+            // subtitles (multi-disc headers).
             let detail = await library.album(id: album.id)
-            if Task.isCancelled { return }
             tracks = detail?.song ?? []
             discSubtitles = detail?.discSubtitles ?? [:]
-            let loaded = await others
-            if Task.isCancelled { return }
-            otherAlbums = loaded
+            isLoading = false
+            otherAlbums = await others
+            isComplete = true
             await library.loadStarredIfNeeded()
         }
     }
@@ -46,7 +46,8 @@ struct AlbumDetailView: View {
     // MARK: - Header
 
     private var header: some View {
-        CollectionHeader(coverArt: album.coverArt, cacheKey: album.artworkKey, title: album.name, tracks: tracks) {
+        CollectionHeader(coverArt: album.coverArt, cacheKey: album.artworkKey, title: album.name, tracks: tracks,
+                         isLoading: isLoading) {
             details
         } actions: {
             // The library owns star state, optimistic overrides included:
