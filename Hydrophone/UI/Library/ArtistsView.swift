@@ -34,7 +34,7 @@ struct ArtistsView: View {
 
     @ViewBuilder private var placeholder: some View {
         switch library.artistsState {
-        case .idle, .loading: ProgressView()
+        case .idle, .loading: LoadingIndicator()
         case .loaded: ContentUnavailableView("No Artists", systemImage: "music.mic")
         case let .failed(message):
             LoadFailedView(title: "Can’t Load Artists", message: message) {
@@ -131,7 +131,7 @@ struct ArtistDetailView: View {
                     if page.areTopSongsSettled {
                         music
                     } else {
-                        ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+                        LoadingIndicator().frame(maxWidth: .infinity).padding(.top, 40)
                     }
                 }
                 .padding(.top, hasBio ? 0 : 16)
@@ -163,7 +163,7 @@ struct ArtistDetailView: View {
     @ViewBuilder private var albumsSection: some View {
         switch page.albumsState {
         case .idle, .loading:
-            ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+            LoadingIndicator().frame(maxWidth: .infinity).padding(.top, 40)
         case let .loaded(albums) where !albums.isEmpty:
             VStack(alignment: .leading, spacing: 14) {
                 SectionTitle("Albums")

@@ -17,6 +17,7 @@ struct TransportCluster: View {
 
             Button { player.togglePlayPause() } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                    .contentTransition(.symbolEffect(.replace))
                     .font(.system(size: 14))
                     .foregroundStyle(.inkInverse)
                     .frame(width: 32, height: 32)
@@ -24,6 +25,7 @@ struct TransportCluster: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .overlay { BufferingRing().padding(-4) }
             .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
 
             Button { player.next() } label: { Label("Next", systemImage: "forward.fill") }

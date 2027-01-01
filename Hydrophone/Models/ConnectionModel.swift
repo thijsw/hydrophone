@@ -33,11 +33,16 @@ final class ConnectionModel {
     /// disconnected), before the new state is published.
     @ObservationIgnored var onAccountChange: (() -> Void)?
 
+    /// Called when the server has gone through its music folders.
+    @ObservationIgnored var onScanFinished: (() async -> Void)?
+
     private let client: SubsonicClient
+    private let notices: Notices
     private let credentials: CredentialStore
 
-    init(client: SubsonicClient, credentials: CredentialStore) {
+    init(client: SubsonicClient, credentials: CredentialStore, notices: Notices = Notices()) {
         self.client = client
+        self.notices = notices
         self.credentials = credentials
         isSigningIn = credentials.load() == nil
         fillForm() // verified later, by refresh()
@@ -172,16 +177,35 @@ final class ConnectionModel {
     /// Feedback from the last library-scan trigger (shown in Settings).
     private(set) var scanMessage: String?
 
-    /// Ask the server to rescan its music folders. The scan itself runs
-    /// server-side and asynchronously; this only kicks it off.
+    private var isScanning = false
+
+    /// Have the server go through its music folders again, and load what it
+    /// found once it's done.
     func startLibraryScan() async {
+        guard !isScanning else { return }
+        isScanning = true
+        defer { isScanning = false }
         scanMessage = "Requesting scan…"
         do {
-            let status = try await client.object(.startScan, as: ScanStatus.self)
-            let count = status.count.map { " — \($0) items" } ?? ""
-            scanMessage = (status.scanning ? "Scanning" : "Scan finished") + count
-        } catch {
+            var status = try await client.object(.startScan, as: ScanStatus.self)
+            notices.say("The server is looking for new music")
+            repeat {
+                scanMessage = "Scanning" + Self.scanned(status)
+                try await Task.sleep(for: .seconds(2))
+                status = try await client.object(.scanStatus, as: ScanStatus.self)
+            } while status.scanning
+            scanMessage = "Scan finished" + Self.scanned(status)
+            await onScanFinished?()
+            notices.say("Library updated")
+        } catch let error as SubsonicError {
             scanMessage = error.userMessage
+            notices.fail("Can’t update the library", error.userMessage)
+        } catch {
+            scanMessage = nil
         }
+    }
+
+    private static func scanned(_ status: ScanStatus) -> String {
+        status.count.map { " — \($0.formatted()) items" } ?? ""
     }
 }

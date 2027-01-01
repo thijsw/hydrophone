@@ -25,6 +25,7 @@ struct NowPlayingView: View {
             }
             .padding(.horizontal, 28).padding(.top, 12).padding(.bottom, 8)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .showsNotices(at: .top, inset: 64)
             .presentationDragIndicator(.hidden)
             .presentationBackground { background }
             .newPlaylistPrompt(isPresented: $isAddingPlaylist, songs: [song])
@@ -117,6 +118,7 @@ struct SongStar: View {
         Button(isStarred ? "Unstar" : "Star", systemImage: isStarred ? "star.fill" : "star") {
             Task { await library.toggleStarred(song) }
         }
+        .contentTransition(.symbolEffect(.replace))
         .buttonStyle(SymbolButtonStyle(size: 22, alignment: .trailing))
         .foregroundStyle(.ink)
     }
@@ -135,9 +137,11 @@ private struct PlayerControls: View {
             Spacer(minLength: 0)
             Button(player.isPlaying ? "Pause" : "Play",
                    systemImage: player.isPlaying ? "pause.fill" : "play.fill") { player.togglePlayPause() }
+                .contentTransition(.symbolEffect(.replace))
                 .buttonStyle(SymbolButtonStyle(size: 28, room: CGSize(width: 72, height: 72)))
                 .foregroundStyle(.inkInverse)
                 .background(.ink, in: Circle())
+                .overlay { BufferingRing(lineWidth: 3).padding(-6) }
             Spacer(minLength: 0)
             skip("Next", "forward.fill", action: player.next)
             Spacer(minLength: 0)

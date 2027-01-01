@@ -5,6 +5,7 @@ import SwiftUI
 struct AlbumTile: View {
     let album: Album
     var subtitle: String?
+    @Environment(Router.self) private var router
 
     var body: some View {
         NavigationLink(value: album) {
@@ -22,6 +23,8 @@ struct AlbumTile: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 12).inset(by: -8))
+        .contextMenu { AlbumMenuItems(album: album) { router.show($0) } }
     }
 }
 

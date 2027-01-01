@@ -5,6 +5,7 @@ struct HomeView: View {
     @Environment(LibraryModel.self) private var library
     @Environment(PlayerModel.self) private var player
     @Environment(Router.self) private var router
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isShowingSettings = false
 
     var body: some View {
@@ -12,7 +13,7 @@ struct HomeView: View {
             LazyVStack(alignment: .leading, spacing: 28) {
                 switch library.homeState {
                 case .loading where library.homeNewest.isEmpty, .idle:
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 120)
+                    LoadingIndicator().frame(maxWidth: .infinity).padding(.top, 120)
                 case let .failed(message):
                     LoadFailedView(title: "Can’t Load Home", message: message) {
                         Task { await library.reloadHome() }
@@ -33,6 +34,10 @@ struct HomeView: View {
         .sheet(isPresented: $isShowingSettings) { SettingsView() }
         .refreshable { await library.reloadHome() }
         .task(id: library.epoch) { await library.loadHomeIfNeeded() }
+        // Back after a while: there may be something new.
+        .onChange(of: scenePhase) {
+            if scenePhase == .active { Task { await library.loadHomeIfNeeded() } }
+        }
     }
 
     @ViewBuilder private var sections: some View {
@@ -46,6 +51,8 @@ struct HomeView: View {
                 SectionTitle("Most Played")
                 ForEach(library.homeFrequent.prefix(6)) { album in
                     NavigationLink(value: album) { row(album) }.buttonStyle(.plain)
+                        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 12).inset(by: -8))
+                        .contextMenu { AlbumMenuItems(album: album) { router.show($0) } }
                 }
             }
         }

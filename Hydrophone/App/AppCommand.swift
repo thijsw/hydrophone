@@ -85,7 +85,6 @@ enum AppCommand: Hashable {
             let defaults = UserDefaults.standard
             defaults.set(!defaults.bool(forKey: Self.queueKey), forKey: Self.queueKey)
         case .newPlaylist: app.requestNewPlaylist()
-        // Progress shows in Settings → Connection.
         case .updateLibrary: Task { await app.connection.startLibraryScan() }
         case let .open(section): app.navigator.open(section)
         }

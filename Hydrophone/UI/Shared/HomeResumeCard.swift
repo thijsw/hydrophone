@@ -19,8 +19,11 @@ struct HomeResumeCard: View {
         }
     }
 
-    /// A restored queue that hasn't been started yet.
-    private var waiting: Song? { player.state == .stopped ? player.currentTrack : nil }
+    /// A restored queue that hasn't been started yet. One that has played out
+    /// leaves nothing to resume.
+    private var waiting: Song? {
+        player.state == .stopped && (player.position > 0 || !player.upNext.isEmpty) ? player.currentTrack : nil
+    }
     /// What's playing already needs no way back.
     private var recent: Album? { library.homeRecent.first { $0.id != player.currentTrack?.albumId } }
 

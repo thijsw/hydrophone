@@ -24,11 +24,15 @@ final class PlayerModel {
     private(set) var lastError: String?
 
     var repeatMode: RepeatMode = .off {
-        didSet { syncSuccessor() }
+        didSet {
+            defaults?.set(repeatMode.rawValue, forKey: "repeatMode")
+            syncSuccessor()
+        }
     }
     var shuffle: Bool = false {
         didSet {
             guard oldValue != shuffle else { return }
+            defaults?.set(shuffle, forKey: "shuffle")
             if shuffle { unshuffledOrder = queue }
             rebuildUpcoming()
             syncSuccessor()
@@ -43,12 +47,27 @@ final class PlayerModel {
     @ObservationIgnored private(set) var handoffs = HandoffLedger()
     var volume: Double = 1.0 {
         didSet {
-            if volume > 0 { mutedVolume = nil }
+            if volume > 0 {
+                mutedVolume = nil
+                // Not silence: a muted app would seem broken the next day.
+                defaults?.set(volume, forKey: "volume")
+            }
             forward { [volume] in await $0.setVolume(volume) }
         }
     }
     /// What to go back to after `toggleMute()`.
     @ObservationIgnored private var mutedVolume: Double?
+
+    /// Remembers volume, shuffle and repeat between launches; nil in tests.
+    @ObservationIgnored private var defaults: UserDefaults?
+
+    /// Take up volume, shuffle and repeat as they were, and remember them.
+    func remember(in defaults: UserDefaults) {
+        if let saved = defaults.object(forKey: "volume") as? Double { volume = min(max(saved, 0), 1) }
+        shuffle = defaults.bool(forKey: "shuffle")
+        repeatMode = defaults.string(forKey: "repeatMode").flatMap(RepeatMode.init(rawValue:)) ?? .off
+        self.defaults = defaults
+    }
 
     /// Silence, or back to the volume before it. Where that isn't known (the
     /// slider was dragged to zero), a modest one: full volume would startle.
@@ -77,6 +96,7 @@ final class PlayerModel {
 
     // Internal (not private): PlayerModel+RemoteCommands.swift wires this.
     @ObservationIgnored let nowPlaying: NowPlayingCenter?
+    @ObservationIgnored private let notices: Notices
     @ObservationIgnored private var eventTask: Task<Void, Never>?
     private typealias Command = @Sendable (PlaybackService) async -> Void
     /// Intents on their way to the engine, delivered strictly in order (a
@@ -104,10 +124,11 @@ final class PlayerModel {
     /// Where a restored queue resumes; consumed by the next stopped→play.
     @ObservationIgnored private(set) var resumePosition: TimeInterval = 0
 
-    init(playback: PlaybackService? = nil, nowPlaying: NowPlayingCenter? = nil,
+    init(playback: PlaybackService? = nil, nowPlaying: NowPlayingCenter? = nil, notices: Notices = Notices(),
          scrobbler: (@Sendable (String, Bool) async -> Void)? = nil,
          queueStore: (@Sendable (PlayQueueSnapshot) async -> Void)? = nil) {
         self.nowPlaying = nowPlaying
+        self.notices = notices
         self.scrobbler = scrobbler
         self.queueStore = queueStore
         if let playback { connect(to: playback) }
@@ -163,6 +184,9 @@ final class PlayerModel {
     func playNext(_ tracks: [Song]) {
         guard let index = currentIndex else { return cue(tracks) }
         insertInQueue(tracks, at: index + 1)
+        if let song = tracks.first {
+            notices.say(tracks.count == 1 ? "“\(song.title)” plays next" : "\(songCount(tracks.count)) play next")
+        }
     }
 
     func enqueue(_ tracks: [Song]) {
@@ -170,6 +194,9 @@ final class PlayerModel {
         unshuffledOrder.append(contentsOf: tracks)
         queue.append(contentsOf: tracks)
         syncSuccessor()
+        if let song = tracks.first {
+            notices.say("\(tracks.count == 1 ? "“\(song.title)”" : songCount(tracks.count)) added to the queue")
+        }
     }
 
     /// Right after the current song there, too: at the end, a song added with
@@ -278,8 +305,17 @@ extension PlayerModel {
     }
 
     private func stopAtEnd() {
-        state = .stopped
         forward { await $0.stop() }
+        finish()
+    }
+
+    /// The queue has played out: the last song goes back to its start, rather
+    /// than waiting at its end.
+    private func finish() {
+        state = .stopped
+        position = 0
+        resumePosition = 0
+        saveQueueIfNeeded(force: true)
         publishNowPlaying()
     }
 
@@ -449,8 +485,7 @@ extension PlayerModel {
         case let .wantNext(token):
             provideNext(after: token)
         case .ended:
-            state = .stopped
-            publishNowPlaying()
+            finish()
         case let .failed(message):
             lastError = message
         }
@@ -501,6 +536,9 @@ extension PlayerModel {
             // Skipping quickly: a slow fetch mustn't land on a later track.
             guard self?.currentTrack?.id == track.id else { return }
             nowPlaying.updateArtwork(image)
+            // So that the next cover is there when its song is.
+            guard let next = self?.upNext.first, next.artworkKey != track.artworkKey else { return }
+            _ = await ArtworkCache.shared.image(coverArt: next.coverArt, cacheKey: next.artworkKey, size: 600)
         }
     }
 

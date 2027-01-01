@@ -33,6 +33,7 @@ struct AlbumTile: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .contextMenu { AlbumMenuItems(album: album, showArtist: navigator.openArtist) }
     }
 }
 

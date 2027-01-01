@@ -151,4 +151,34 @@ extension PlayerModel {
         guard handoffs.entries.count > 1 else { return }
         handle(.trackChanged(token: handoffs.entries[1].token))
     }
+
+    @Test func aFinishedQueueGoesBackToTheStartOfItsLastSong() {
+        let player = PlayerModel()
+        player.play(tracks: [Song(id: "a", title: "A", duration: 100)])
+        player.handle(.position(time: 100, duration: 100))
+        player.handle(.ended)
+        #expect(player.state == .stopped)
+        #expect(player.position == 0)
+        #expect(player.resumePosition == 0)
+    }
+
+    @Test func volumeShuffleAndRepeatOutliveTheApp() throws {
+        let name = "PlayerQueueTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let player = PlayerModel()
+        player.remember(in: defaults)
+        #expect(player.volume == 1)
+        player.volume = 0.4
+        player.toggleMute()
+        player.shuffle = true
+        player.repeatMode = .all
+
+        let next = PlayerModel()
+        next.remember(in: defaults)
+        // Not muted: that would seem broken the next day.
+        #expect(next.volume == 0.4)
+        #expect(next.shuffle)
+        #expect(next.repeatMode == .all)
+    }
 }

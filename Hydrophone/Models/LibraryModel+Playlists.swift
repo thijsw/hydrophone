@@ -29,40 +29,63 @@ extension LibraryModel {
     /// playlist (when the server echoes it) so callers can select it.
     @discardableResult
     func createPlaylist(name: String, songIds: [String] = []) async -> Playlist? {
-        let created = try? await client.object(.createPlaylist(name: name, songIds: songIds),
-                                               as: Playlist.self)
+        var created: Playlist?
+        do {
+            created = try await client.object(.createPlaylist(name: name, songIds: songIds), as: Playlist.self)
+            if !songIds.isEmpty { notices.say("Saved as “\(name)”") }
+        } catch {
+            notices.fail("Can’t create “\(name)”", error.userMessage)
+        }
         await reloadPlaylists()
         return created
     }
 
     func deletePlaylist(id: String) async {
-        await send(.deletePlaylist(id: id))
+        await send(.deletePlaylist(id: id), to: "delete \(playlistName(id))")
     }
 
     func renamePlaylist(id: String, to name: String) async {
-        await send(.updatePlaylist(id: id, name: name))
+        await send(.updatePlaylist(id: id, name: name), to: "rename \(playlistName(id))")
     }
 
-    func addToPlaylist(id: String, songIds: [String]) async {
-        guard !songIds.isEmpty else { return }
-        await send(.updatePlaylist(id: id, songIdsToAdd: songIds))
+    /// False if the server refused.
+    @discardableResult
+    func addToPlaylist(id: String, songIds: [String]) async -> Bool {
+        guard !songIds.isEmpty else { return true }
+        let name = playlistName(id)
+        let isAdded = await send(.updatePlaylist(id: id, songIdsToAdd: songIds), to: "add to \(name)")
+        if isAdded { notices.say("\(songCount(songIds.count)) added to \(name)") }
+        return isAdded
     }
 
     func removeFromPlaylist(id: String, indexes: [Int]) async {
         guard !indexes.isEmpty else { return }
-        await send(.updatePlaylist(id: id, songIndexesToRemove: indexes))
+        await send(.updatePlaylist(id: id, songIndexesToRemove: indexes), to: "change \(playlistName(id))")
     }
 
     /// Reorder by replacing the playlist's contents with `songIds` in the new
     /// order — `updatePlaylist` can only append, so the full-replace form of
     /// `createPlaylist` is the canonical reorder mechanism.
     func reorderPlaylist(id: String, name: String, songIds: [String]) async {
-        await send(.createPlaylist(name: name, playlistId: id, songIds: songIds))
+        await send(.createPlaylist(name: name, playlistId: id, songIds: songIds), to: "change “\(name)”")
     }
 
-    /// Best effort: the list shows what the server made of it.
-    private func send(_ edit: Endpoint) async {
-        _ = try? await client.sendStatus(edit)
+    private func playlistName(_ id: String) -> String {
+        playlists.first { $0.id == id }.map { "“\($0.name)”" } ?? "the playlist"
+    }
+
+    /// Whether it worked; if not, says so. The list shows what the server made
+    /// of it either way.
+    @discardableResult
+    private func send(_ edit: Endpoint, to what: String) async -> Bool {
+        var isDone = true
+        do {
+            _ = try await client.sendStatus(edit)
+        } catch {
+            isDone = false
+            notices.fail("Can’t \(what)", error.userMessage)
+        }
         await reloadPlaylists()
+        return isDone
     }
 }

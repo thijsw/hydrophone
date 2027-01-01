@@ -8,6 +8,8 @@ struct RootView: View {
     @Environment(PlayerModel.self) private var player
     @Environment(Navigator.self) private var navigator
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     @State private var searchText = ""
     /// Programmatic focus for the search field (⌘F).
     @State private var searchPresented = false
@@ -59,7 +61,7 @@ struct RootView: View {
         .overlay { if app.isQuickSearching { quickSearch } }
         // Playback failures (undecodable stream, dead server mid-track) were
         // recorded but never shown; surface them once, dismissably.
-        .alert("Can't Play Track", isPresented: Binding(
+        .alert("Can’t Play Track", isPresented: Binding(
             get: { player.lastError != nil },
             set: { if !$0 { player.clearError() } }
         )) {
@@ -78,8 +80,8 @@ struct RootView: View {
         // Drive section loading here rather than from each detail view's own
         // `.task`: the detail root view didn't reliably run its `.task` on
         // initial launch, which left the first screen blank.
-        // Also on a library reset, i.e. after connecting to another server.
-        .task(id: "\(library.epoch)-\(navigator.section.rawValue)") {
+        // Also when the library changed, or it's another server's.
+        .task(id: "\(library.catalog)-\(navigator.section.rawValue)") {
             await load(navigator.section)
         }
     }
@@ -117,12 +119,13 @@ struct RootView: View {
                 }
             }
             // Keyed on visibility only, so resizing stays live.
-            .animation(.easeInOut(duration: 0.22), value: queueVisible)
+            .animation(slide, value: queueVisible)
+            .showsNotices(inset: 16)
             if player.hasNowPlayingContent {
                 PlayerBar(showQueue: $showQueue).transition(.move(edge: .bottom))
             }
         }
-        .animation(.easeInOut(duration: 0.22), value: player.hasNowPlayingContent)
+        .animation(slide, value: player.hasNowPlayingContent)
         .background(alignment: .top) { pageBackground }
     }
 
@@ -136,6 +139,9 @@ struct RootView: View {
         case .playlist: break
         }
     }
+
+    /// How the queue and the player come and go.
+    private var slide: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.22) }
 
     private var queueVisible: Bool { showQueue && player.hasNowPlayingContent }
     private var shownQueueWidth: Double { queueWidth.clamped(to: Self.queueWidthRange) }

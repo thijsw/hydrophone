@@ -20,6 +20,9 @@ struct LibraryView: View {
                         .foregroundStyle(.tint)
                 }
                 .padding(.top, 28)
+                if library.arePlaylistsLoaded, library.playlists.isEmpty {
+                    Text("No playlists").font(.geist(16)).foregroundStyle(.ink2).padding(.vertical, 12)
+                }
                 ForEach(library.playlists) { playlist in
                     NavigationLink(value: playlist) { row(playlist) }
                 }

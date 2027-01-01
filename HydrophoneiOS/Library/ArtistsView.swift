@@ -12,7 +12,7 @@ struct ArtistsView: View {
                 }
                 if library.artists.isEmpty {
                     switch library.artistsState {
-                    case .idle, .loading: ProgressView().padding(.top, 120)
+                    case .idle, .loading: LoadingIndicator().padding(.top, 120)
                     case .loaded: ContentUnavailableView("No Artists", systemImage: "music.mic")
                     case let .failed(message):
                         LoadFailedView(title: "Can’t Load Artists", message: message) {
@@ -25,7 +25,7 @@ struct ArtistsView: View {
         }
         .background(.page)
         .navigationTitle("Artists")
-        .task { await library.loadArtistsIfNeeded() }
+        .task(id: library.catalog) { await library.loadArtistsIfNeeded() }
     }
 
     private func row(_ artist: Artist) -> some View {

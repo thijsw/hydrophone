@@ -8,6 +8,7 @@ struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(LibraryModel.self) private var library
     @Environment(Navigator.self) private var navigator
+    @Environment(\.scenePhase) private var scenePhase
 
     /// The restore has been consumed by a user scroll (see `scrollMemory`).
     @State private var scrollRestored = false
@@ -27,7 +28,7 @@ struct HomeView: View {
         Group {
             if allEmpty {
                 switch library.homeState {
-                case .idle, .loading: ProgressView()
+                case .idle, .loading: LoadingIndicator()
                 case .loaded:
                     ContentUnavailableView("Nothing Here Yet", systemImage: "house",
                                            description: Text("Albums appear here as your library grows."))
@@ -67,6 +68,10 @@ struct HomeView: View {
         }
         .navigationTitle("Home")
         .task { await library.loadHomeIfNeeded() }
+        // Back after a while: there may be something new.
+        .onChange(of: scenePhase) {
+            if scenePhase == .active { Task { await library.loadHomeIfNeeded() } }
+        }
     }
 
     private var recentlyAdded: some View {
@@ -126,5 +131,6 @@ private struct HomeAlbumRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .contextMenu { AlbumMenuItems(album: album, showArtist: navigator.openArtist) }
     }
 }

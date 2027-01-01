@@ -24,7 +24,9 @@ struct MiniPlayer: View {
                 .accessibilityLabel("Open Player: \(song.title), \(song.artist ?? "unknown artist")")
                 Button(player.isPlaying ? "Pause" : "Play",
                        systemImage: player.isPlaying ? "pause.fill" : "play.fill") { player.togglePlayPause() }
+                    .contentTransition(.symbolEffect(.replace))
                     .buttonStyle(SymbolButtonStyle())
+                    .overlay { BufferingRing().padding(5) }
                 Button("Next", systemImage: "forward.fill") { player.next() }
                     .buttonStyle(SymbolButtonStyle())
             }

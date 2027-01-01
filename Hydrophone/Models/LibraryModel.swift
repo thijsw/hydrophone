@@ -69,6 +69,7 @@ final class LibraryModel {
     private(set) var homeFrequent: [Album] = []
     private(set) var homeRandom: [Album] = []
     private(set) var homeState: Load<Void> = .idle
+    private var homeLoaded: Date?
 
     // Internal setter (not private): playlist CRUD lives in
     // LibraryModel+Playlists.swift.
@@ -80,33 +81,51 @@ final class LibraryModel {
 
     // Internal (not private): LibraryModel+Playlists.swift sends through it.
     let client: SubsonicClient
+    let notices: Notices
 
-    init(client: SubsonicClient) {
+    init(client: SubsonicClient, notices: Notices = Notices()) {
         self.client = client
+        self.notices = notices
     }
 
     /// Bumped by `reset()`, so views know to load again.
     private(set) var epoch = 0
+    /// The same for what lists the library: albums, artists, songs and genres.
+    /// Also bumped when the server has new music.
+    private(set) var catalog = 0
 
-    /// Forget everything: the app moved to another server or account.
-    func reset() {
-        epoch += 1
+    /// Have albums, artists, songs and genres load again.
+    private func forgetCatalog() {
+        catalog += 1
         albumRequest += 1
         songs = []
         songsState = .idle
         songsReceived = 0
         songsAreSample = false
-        songFilter = SongFilter()
-        playlists = []
-        arePlaylistsLoaded = false
         albums = []
         albumOffset = 0
         albumsExhausted = false
-        albumFilter = .none
         albumsState = .idle
         artists = []
         artistsState = .idle
         genres = []
+    }
+
+    /// The server went through its music again.
+    func refresh() async {
+        forgetCatalog()
+        await reloadHome()
+        await reloadPlaylists()
+    }
+
+    /// Forget everything: the app moved to another server or account.
+    func reset() {
+        epoch += 1
+        forgetCatalog()
+        songFilter = SongFilter()
+        albumFilter = .none
+        playlists = []
+        arePlaylistsLoaded = false
         starredSongs = []
         starredAlbums = []
         starredSongIDs = []
@@ -145,23 +164,6 @@ final class LibraryModel {
             guard request == albumRequest else { return }
             albumsState = .failed(error.userMessage)
             Self.log.error("album load failed: \(error.userMessage)")
-        }
-    }
-
-    /// Owns the `.loading → .loaded/.failed` transition shared by the stateful
-    /// loads; `label` names the load in the failure log. Loads whose failure
-    /// semantics differ (albums can be superseded mid-flight, genres keep `[]`,
-    /// starred keeps stale data) stay out.
-    private func load(_ label: String,
-                      into state: ReferenceWritableKeyPath<LibraryModel, Load<Void>>,
-                      _ work: () async throws(SubsonicError) -> Void) async {
-        self[keyPath: state] = .loading
-        do {
-            try await work()
-            self[keyPath: state] = .loaded(())
-        } catch {
-            self[keyPath: state] = .failed(error.userMessage)
-            Self.log.error("\(label) load failed: \(error.userMessage)")
         }
     }
 
@@ -211,9 +213,17 @@ final class LibraryModel {
 
     func loadArtistsIfNeeded() async {
         guard artists.isEmpty, !artistsState.isLoading else { return }
-        await load("artist", into: \.artistsState) { () async throws(SubsonicError) in
-            artists = try await client.list(.artists, of: ArtistIndex.self)
-                .flatMap { $0.artist ?? [] }
+        let request = catalog
+        artistsState = .loading
+        do {
+            let index = try await client.list(.artists, of: ArtistIndex.self)
+            guard request == catalog else { return }
+            artists = index.flatMap { $0.artist ?? [] }
+            artistsState = .loaded(())
+        } catch {
+            guard request == catalog else { return }
+            artistsState = .failed(error.userMessage)
+            Self.log.error("artist load failed: \(error.userMessage)")
         }
     }
 
@@ -291,9 +301,11 @@ final class LibraryModel {
         )
         return SearchResults(artists: found.artist ?? [], albums: found.album ?? [], songs: found.song ?? [])
     }
+}
 
-    // MARK: - Starring (optimistic)
+// MARK: - Starring (optimistic)
 
+extension LibraryModel {
     /// Star state for display: optimistic override > server truth once the
     /// starred list is loaded > the row's own (possibly stale) flag before it.
     func isStarred(_ song: Song) -> Bool {
@@ -323,8 +335,13 @@ final class LibraryModel {
     func setStarred(_ starred: Bool, songIds: [String]) async {
         guard !songIds.isEmpty else { return }
         for id in songIds { starOverrides[id] = starred }
-        for id in songIds where (try? await client.sendStatus(.star(id: id, starred: starred))) == nil {
-            starOverrides[id] = nil
+        for id in songIds {
+            do {
+                _ = try await client.sendStatus(.star(id: id, starred: starred))
+            } catch {
+                starOverrides[id] = nil
+                notices.fail(starred ? "Can’t star the song" : "Can’t remove the star", error.userMessage)
+            }
         }
         if await reloadStarred() {
             for id in songIds { starOverrides[id] = nil }
@@ -333,8 +350,11 @@ final class LibraryModel {
 
     func setAlbumStarred(_ starred: Bool, albumId: String) async {
         albumStarOverrides[albumId] = starred
-        if (try? await client.sendStatus(.star(id: albumId, kind: .album, starred: starred))) == nil {
+        do {
+            _ = try await client.sendStatus(.star(id: albumId, kind: .album, starred: starred))
+        } catch {
             albumStarOverrides[albumId] = nil
+            notices.fail(starred ? "Can’t star the album" : "Can’t remove the star", error.userMessage)
         }
         if await reloadStarred() { albumStarOverrides[albumId] = nil }
     }
@@ -351,20 +371,22 @@ final class LibraryModel {
 
 extension LibraryModel {
     func loadHomeIfNeeded() async {
-        guard !homeState.isLoaded else { return }
-        await reloadHome()
+        if homeState.isLoaded, let homeLoaded, Date.now.timeIntervalSince(homeLoaded) < 600 { return }
+        await reloadHome(isAsked: false)
     }
 
     /// The four groups load concurrently. The newest albums are there on any
     /// server with music, so they decide whether loading worked; another group
-    /// the server can't provide stays empty (the view hides it).
-    func reloadHome() async {
+    /// the server can't provide stays empty (the view hides it). Unless `isAsked`
+    /// for, the random albums stay: they'd change while being looked at.
+    func reloadHome(isAsked: Bool = true) async {
         guard !homeState.isLoading else { return }
         let request = epoch
+        let (previous, shown) = (homeNewest, homeRandom)
         homeState = .loading
         async let recent = albumList(type: "recent")
         async let frequent = albumList(type: "frequent")
-        async let random = albumList(type: "random")
+        async let random = isAsked || shown.isEmpty ? albumList(type: "random") : shown
         let result: Load<Void>
         var newest: [Album] = []
         do {
@@ -379,13 +401,22 @@ extension LibraryModel {
         if result.isLoaded {
             homeNewest = newest
             (homeRecent, homeFrequent, homeRandom) = others
+            homeLoaded = .now
+            // New music, so the lists are out of date, too.
+            if !previous.isEmpty, previous.first?.id != newest.first?.id { forgetCatalog() }
+        } else if case let .failed(message) = result, !previous.isEmpty {
+            // What was loaded before stays.
+            homeState = .loaded(())
+            if isAsked, !Task.isCancelled { notices.fail("Can’t refresh", message) }
+            return
         }
         homeState = result
     }
 
     /// Re-roll just the Random shelf (the Home view's refresh button).
     func rerollRandomAlbums() async {
-        homeRandom = await albumList(type: "random")
+        let picks = await albumList(type: "random")
+        if !picks.isEmpty { homeRandom = picks }
     }
 
     private func albumList(type: String) async -> [Album] {
